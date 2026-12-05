@@ -172,3 +172,24 @@ code {
     font-size: 24px;
   }
 }
+
+@media (max-width: 767px) {
+  #root > .container {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #root .camera-container {
+    overflow: visible;
+  }
+
+  #root .camera-log {
+    max-height: 50dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #root .nhom-tabs {
+    z-index: 1000;
+  }
+}

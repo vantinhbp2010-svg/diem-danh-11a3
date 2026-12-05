@@ -5516,6 +5516,36 @@ body {
   border-bottom: 0;
 }
 
+.camera-notice {
+  width: min(100%, 760px);
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: clamp(16px, 4vw, 20px);
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.camera-notice--success {
+  border-color: #86efac;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.camera-notice--warning {
+  border-color: #fcd34d;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.camera-notice--error {
+  border-color: #fca5a5;
+  background: #fee2e2;
+  color: #991b1b;
+}
+
 @media (max-width: 520px) {
   .camera-status {
     align-items: flex-start;
