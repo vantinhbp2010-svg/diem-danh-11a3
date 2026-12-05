@@ -278,6 +278,7 @@ export default function News({ laGiaoVien, tenNguoiDung }) {
                       src={n.anhUrl}
                       alt="Ảnh bản tin"
                       className="news-image"
+                      loading="lazy"
                       onClick={() => setXemAnh(n.anhUrl)}
                     />
                   )}
@@ -334,6 +335,7 @@ export default function News({ laGiaoVien, tenNguoiDung }) {
                       src={n.anhUrl}
                       alt="Ảnh"
                       className="news-image"
+                      loading="lazy"
                       onClick={() => setXemAnh(n.anhUrl)}
                     />
                   )}

@@ -68,7 +68,7 @@ function TabLichSu({
             setBuoi("sang");
             setTietXem(1);
           }}
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.97 }}
         >
           🌅 Sáng
         </motion.button>
@@ -78,7 +78,7 @@ function TabLichSu({
             setBuoi("chieu");
             setTietXem(2);
           }}
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.97 }}
         >
           🌆 Chiều
         </motion.button>
@@ -111,7 +111,7 @@ function TabLichSu({
         <div className="lichsu-quick">
           <motion.button
             onClick={() => onDoiNgay(layNgayHomNay())}
-            whileTap={{ scale: 0.95 }}
+            whileTap={{ scale: 0.97 }}
           >
             Hôm nay
           </motion.button>
@@ -121,7 +121,7 @@ function TabLichSu({
               d.setDate(d.getDate() - 1);
               onDoiNgay(layNgayHomNay(d));
             }}
-            whileTap={{ scale: 0.95 }}
+            whileTap={{ scale: 0.97 }}
           >
             Hôm qua
           </motion.button>
@@ -179,7 +179,7 @@ function TabLichSu({
                 <td>
                   <motion.button
                     onClick={() => moSuaModal(s.id)}
-                    whileTap={{ scale: 0.95 }}
+                    whileTap={{ scale: 0.97 }}
                     style={{
                       background: "#3b82f6",
                       padding: "5px 10px",
@@ -191,7 +191,7 @@ function TabLichSu({
                   {a && (
                     <motion.button
                       onClick={() => onXoa(s.id, buoi)}
-                      whileTap={{ scale: 0.95 }}
+                      whileTap={{ scale: 0.97 }}
                       style={{
                         background: "#e74c3c",
                         marginLeft: 4,
@@ -259,14 +259,14 @@ function TabLichSu({
                 <div className="modal-buttons">
                   <motion.button
                     onClick={() => setSuaModal(null)}
-                    whileTap={{ scale: 0.95 }}
+                    whileTap={{ scale: 0.97 }}
                     style={{ background: "#94a3b8" }}
                   >
                     ❌ Hủy
                   </motion.button>
                   <motion.button
                     onClick={luuSua}
-                    whileTap={{ scale: 0.95 }}
+                    whileTap={{ scale: 0.97 }}
                     style={{ background: "#10b981" }}
                   >
                     ✅ Lưu

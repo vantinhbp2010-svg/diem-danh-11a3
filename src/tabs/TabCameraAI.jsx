@@ -105,6 +105,12 @@ function TabCameraAI({ students, maLop, onMark }) {
     return ketQua;
   }
 
+  async function loadFaceApi() {
+    const faceapi = await import("face-api.js");
+    faceapiRef.current = faceapi;
+    return faceapi;
+  }
+
   async function start() {
     if (isSoundEnabled()) {
       void unlockAudio().catch((error) => {
@@ -116,8 +122,7 @@ function TabCameraAI({ students, maLop, onMark }) {
     setSoNhanDien(0);
     markedInSessionRef.current = new Set();
 
-    const faceapi = await import("face-api.js");
-    faceapiRef.current = faceapi;
+    const faceapi = await loadFaceApi();
 
     await Promise.all([
       faceapi.nets.tinyFaceDetector.loadFromUri("/models"),
@@ -344,7 +349,7 @@ function TabCameraAI({ students, maLop, onMark }) {
       {!running ? (
         <motion.button
           onClick={start}
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.97 }}
           className="camera-action camera-action--start"
         >
           <span aria-hidden="true">▶</span> Bật Camera
@@ -352,7 +357,7 @@ function TabCameraAI({ students, maLop, onMark }) {
       ) : (
         <motion.button
           onClick={stop}
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.97 }}
           className="camera-action camera-action--stop"
         >
           <span aria-hidden="true">⏹</span> Tắt Camera

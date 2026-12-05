@@ -327,7 +327,7 @@ function TabDiemDanh({
                   {!a && coTiet && (
                     <motion.button
                       onClick={() => onMark(s.id, buoiHienTai, tiet)}
-                      whileTap={{ scale: 0.95 }}
+                      whileTap={{ scale: 0.97 }}
                     >
                       Điểm danh
                     </motion.button>
@@ -338,7 +338,7 @@ function TabDiemDanh({
                   {laVang && onXacNhan && (
                     <motion.button
                       onClick={() => onXacNhan(s.id, buoiHienTai, tiet)}
-                      whileTap={{ scale: 0.95 }}
+                      whileTap={{ scale: 0.97 }}
                       style={{
                         background: "#10b981",
                         marginLeft: 4,
@@ -353,7 +353,7 @@ function TabDiemDanh({
                   {a && (
                     <motion.button
                       onClick={() => onXoa(s.id, buoiHienTai, tiet)}
-                      whileTap={{ scale: 0.95 }}
+                      whileTap={{ scale: 0.97 }}
                       style={{
                         background: "#f59e0b",
                         marginLeft: 4,
@@ -366,7 +366,7 @@ function TabDiemDanh({
                   )}
                   <motion.button
                     onClick={() => moSuaModal(s.id)}
-                    whileTap={{ scale: 0.95 }}
+                    whileTap={{ scale: 0.97 }}
                     style={{
                       background: "#3b82f6",
                       marginLeft: 4,
@@ -378,7 +378,7 @@ function TabDiemDanh({
                   </motion.button>
                   <motion.button
                     onClick={() => onXoaTatCa(s.id)}
-                    whileTap={{ scale: 0.95 }}
+                    whileTap={{ scale: 0.97 }}
                     style={{
                       background: "#dc2626",
                       marginLeft: 4,
@@ -445,14 +445,14 @@ function TabDiemDanh({
                 <div className="modal-buttons">
                   <motion.button
                     onClick={() => setSuaModal(null)}
-                    whileTap={{ scale: 0.95 }}
+                    whileTap={{ scale: 0.97 }}
                     style={{ background: "#94a3b8" }}
                   >
                     ❌ Hủy
                   </motion.button>
                   <motion.button
                     onClick={luuSua}
-                    whileTap={{ scale: 0.95 }}
+                    whileTap={{ scale: 0.97 }}
                     style={{ background: "#10b981" }}
                   >
                     ✅ Lưu

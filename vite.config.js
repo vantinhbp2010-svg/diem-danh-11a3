@@ -23,6 +23,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,webp,woff2}"],
+        globIgnores: [
+          "**/assets/News-*.js",
+          "**/assets/Tab*-*.js",
+          "**/assets/QuanLyLop-*.js",
+          "**/assets/QuanLyThongBao-*.js",
+          "**/assets/vendor-face-*.js",
+        ],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {
@@ -33,11 +40,26 @@ export default defineConfig({
               cacheName: "firebase-cache",
             },
           },
+          {
+            urlPattern: ({ url }) =>
+              url.origin === self.location.origin &&
+              /\/assets\/(?:News|Tab[^/]*|QuanLyLop|QuanLyThongBao|vendor-face)-[^/]+\.js$/.test(
+                url.pathname
+              ),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "lazy-tab-chunks",
+            },
+          },
         ],
       },
     }),
   ],
   build: {
+    target: "es2020",
+    cssCodeSplit: true,
+    minify: "esbuild",
+    sourcemap: false,
     rollupOptions: {
       output: {
         manualChunks: {

@@ -108,7 +108,7 @@ function TabThongKe({ thangThongKe, duLieuThongKe, onDoiThang }) {
         </div>
         <motion.button
           onClick={xuatExcel}
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.97 }}
           style={{ background: "#10b981" }}
         >
           📥 Xuất Excel tháng

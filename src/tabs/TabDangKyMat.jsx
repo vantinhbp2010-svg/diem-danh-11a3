@@ -170,7 +170,7 @@ function TabDangKyMat({ students, maLop }) {
           onClick={() => {
             if (idx > 0) setSelectedId(students[idx - 1].id);
           }}
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.97 }}
           style={{ background: "#94a3b8" }}
         >
           ⬅ Trước
@@ -179,7 +179,7 @@ function TabDangKyMat({ students, maLop }) {
           onClick={() => {
             if (idx < students.length - 1) setSelectedId(students[idx + 1].id);
           }}
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.97 }}
           style={{ background: "#94a3b8" }}
         >
           Sau ➡
@@ -203,7 +203,7 @@ function TabDangKyMat({ students, maLop }) {
 
       <motion.button
         onClick={capture}
-        whileTap={{ scale: 0.95 }}
+        whileTap={{ scale: 0.97 }}
         disabled={!loaded || saving}
         style={{
           fontSize: 18,
@@ -215,7 +215,7 @@ function TabDangKyMat({ students, maLop }) {
       </motion.button>
       <motion.button
         onClick={xoaMat}
-        whileTap={{ scale: 0.95 }}
+        whileTap={{ scale: 0.97 }}
         disabled={!loaded || saving}
         style={{ background: "#e74c3c", marginLeft: 10, padding: "12px 20px" }}
       >

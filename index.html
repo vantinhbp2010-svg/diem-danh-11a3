@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#2563eb" />
     <meta name="description" content="Ứng dụng điểm danh lớp 11A3 — THPT Bình Long" />
     <title>Điểm danh 11A3 — THPT Bình Long</title>
+    <link rel="preconnect" href="https://firestore.googleapis.com" />
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" />
 
     <!-- Font Be Vietnam Pro -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -16,7 +18,9 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-loading" role="status">⏳ Đang tải ứng dụng...</div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
