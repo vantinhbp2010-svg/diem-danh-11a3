@@ -521,7 +521,11 @@ function TabCameraAI({ students, maLop, onMark }) {
   }, []);
 
   return (
-    <section className="camera-container" aria-label="Điểm danh bằng camera AI">
+    <section
+      className="camera-container"
+      aria-label="Điểm danh bằng camera AI"
+      style={{ paddingBottom: "100px" }}
+    >
       {tietHienTai ? (
         <div className="camera-status camera-status--lesson" role="status">
           <div className="camera-status-copy">

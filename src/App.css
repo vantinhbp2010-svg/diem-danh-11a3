@@ -222,24 +222,6 @@
   background: #64748b;
 }
 
-.floating-bg-container {
-  position: fixed;
-  z-index: 0;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  user-select: none;
-}
-
-.floating-icon {
-  position: absolute;
-  bottom: -10vh;
-  display: block;
-  opacity: 0;
-  filter: drop-shadow(0 2px 6px rgba(37, 99, 235, 0.12));
-  animation: floating-icon-float-up linear infinite;
-}
-
 .skeleton-card-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -288,27 +270,6 @@
   accent-color: var(--primary);
 }
 
-@keyframes floating-icon-float-up {
-  0% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.12;
-  }
-  50% {
-    transform: translate3d(18px, -55vh, 0) rotate(180deg);
-    opacity: 0.12;
-  }
-  90% {
-    opacity: 0.12;
-  }
-  100% {
-    transform: translate3d(-12px, -110vh, 0) rotate(360deg);
-    opacity: 0;
-  }
-}
-
 @keyframes tab-skeleton-shimmer {
   to { background-position: -200% 0; }
 }
@@ -320,12 +281,12 @@
 /* ============ DESIGN TOKENS ============ */
 :root {
   color-scheme: light;
-  --primary: #155eef;
-  --primary-hover: #004eeb;
-  --primary-dark: #004eeb;
-  --primary-light: #eff4ff;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-dark: #1e40af;
+  --primary-light: #eff6ff;
   --primary-ring: rgba(209, 224, 255, 0.9);
-  --accent: #155eef;
+  --accent: #7c3aed;
 
   --success: #12b76a;
   --success-light: #ecfdf3;
@@ -336,7 +297,7 @@
   --danger: #f04438;
   --danger-light: #fef3f2;
   --danger-dark: #b42318;
-  --info: #155eef;
+  --info: #2563eb;
 
   --bg-page: #f2f4f7;
   --bg-subtle: #f9fafb;
@@ -361,8 +322,8 @@
   --text-disabled: #98a2b3;
   --text-muted: var(--text-quaternary);
   --text-inverse: #ffffff;
-  --primary-600: #155eef;
-  --primary-700: #004eeb;
+  --primary-600: #2563eb;
+  --primary-700: #1e40af;
   --text-xs: 11px;
   --text-sm: 12.5px;
   --text-base: 13.5px;
@@ -5471,8 +5432,9 @@ body {
 
 .camera-log {
   width: min(100%, 760px);
-  max-height: 280px;
+  max-height: 40dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 14px 16px;
   border: 1px solid #263449;
   border-radius: 14px;
@@ -5571,4 +5533,31 @@ body {
   .camera-action {
     transition: none;
   }
+}
+
+html,
+body,
+#root {
+  min-height: 100dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#root button,
+#root .btn {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, opacity 0.1s ease !important;
+}
+
+#root button:active:not(:disabled),
+#root .btn:active:not(:disabled) {
+  transform: scale(0.96) !important;
+  opacity: 0.85 !important;
+}
+
+#root input,
+#root select,
+#root textarea {
+  font-size: 16px !important;
 }

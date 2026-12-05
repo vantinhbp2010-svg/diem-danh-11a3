@@ -1,8 +1,8 @@
 // ============ TÍNH ĐIỂM TRỪ TỰ ĐỘNG TỪ ĐIỂM DANH ============
 // Quy tắc:
-//  - Vắng (không phép): -10đ/buổi
-//  - Vắng có phép: -5đ/buổi
-//  - Đi trễ: -3đ/tiết
+//  - Vắng không phép: -10đ/học sinh/buổi
+//  - Vắng có phép: -5đ/học sinh/buổi
+//  - Đi trễ: -3đ/học sinh/tiết
 // TÍNH THEO TUẦN ĐANG XEM (không giới hạn tháng, tránh bug tuần bắc qua tháng)
 
 import { getAttendanceBetween } from "./storage";
@@ -57,19 +57,20 @@ export async function tinhDiemTruTuDong(tuanCode, students, maLop) {
         if (laNgayNghi(ngayNghi, ngay, buoi)) return;
 
         if (!hsData[buoi]) return;
-        const tietTrongBuoi = hsData[buoi];
+        const tietTrongBuoi = Object.values(hsData[buoi]).filter(
+          (record) => record && typeof record === "object"
+        );
+        const coVang = tietTrongBuoi.some(
+          (record) => record.trangThai === "Vắng"
+        );
+        const coCoPhep = tietTrongBuoi.some(
+          (record) => record.trangThai === "Có phép"
+        );
+        const soLanTre = tietTrongBuoi.filter(
+          (record) => record.trangThai === "Đi trễ"
+        ).length;
 
-        let coVang = false;
-        let coCoPhep = false;
-        let soLanTre = 0;
-
-        Object.keys(tietTrongBuoi).forEach((keyTiet) => {
-          const t = tietTrongBuoi[keyTiet];
-          if (t.trangThai === "Vắng") coVang = true;
-          else if (t.trangThai === "Có phép") coCoPhep = true;
-          else if (t.trangThai === "Đi trễ") soLanTre++;
-        });
-
+        // Mỗi buổi chỉ phạt vắng một lần, dù nhiều tiết trong buổi đều vắng.
         if (coVang) {
           chiTiet[maHS].vang++;
           chiTiet[maHS].diemTru -= 10;

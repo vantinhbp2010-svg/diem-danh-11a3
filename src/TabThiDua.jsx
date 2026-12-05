@@ -256,8 +256,8 @@ export default function TabThiDua({ isAdmin = false }) {
     viPham: [],
     khenThuong: [],
   };
-
   const diemLopCuoi = lopData.diem + diemTuDong.diemTru;
+  const diemLopHienThi = Math.max(0, diemLopCuoi);
   const lopXL = xepLoai(diemLopCuoi);
 
   const hsData = duLieu.caNhan?.[selected] || {
@@ -273,6 +273,7 @@ export default function TabThiDua({ isAdmin = false }) {
     diemTru: 0,
   };
   const diemHSCuoi = hsData.diem + chiTietHS.diemTru;
+  const diemHSHienThi = Math.max(0, diemHSCuoi);
   const hsXL = xepLoai(diemHSCuoi);
 
   const hs = students.find((s) => s.id === selected);
@@ -285,10 +286,14 @@ export default function TabThiDua({ isAdmin = false }) {
       return {
         id: s.id,
         name: s.name,
-        diem: diemNhapTay + chiTiet.diemTru,
+        diemGoc: diemNhapTay + chiTiet.diemTru,
       };
     })
-    .sort((a, b) => b.diem - a.diem);
+    .map((entry) => ({
+      ...entry,
+      diemHienThi: Math.max(0, entry.diemGoc),
+    }))
+    .sort((a, b) => b.diemGoc - a.diemGoc);
 
   return (
     <>
@@ -377,7 +382,7 @@ export default function TabThiDua({ isAdmin = false }) {
                 color: lopXL.mau,
               }}
             >
-              {diemLopCuoi}
+              {diemLopHienThi}
             </p>
             <p
               style={{
@@ -652,7 +657,7 @@ export default function TabThiDua({ isAdmin = false }) {
                 color: hsXL.mau,
               }}
             >
-              {diemHSCuoi}
+              {diemHSHienThi}
             </p>
             <p
               style={{
@@ -821,15 +826,15 @@ export default function TabThiDua({ isAdmin = false }) {
               </thead>
               <tbody>
               {bxh.map((e, i) => {
-                const xl = xepLoai(e.diem);
+                const xl = xepLoai(e.diemGoc);
                 let medal = "";
                 if (i === 0) medal = "🥇";
                 else if (i === 1) medal = "🥈";
                 else if (i === 2) medal = "🥉";
 
                 let cls = "vang";
-                if (e.diem >= 90) cls = "dunggio";
-                else if (e.diem >= 80) cls = "tre";
+                if (e.diemGoc >= 90) cls = "dunggio";
+                else if (e.diemGoc >= 80) cls = "tre";
 
                 return (
                   <tr key={e.id} className={cls}>
@@ -839,7 +844,7 @@ export default function TabThiDua({ isAdmin = false }) {
                     <td>{e.id}</td>
                     <td>{e.name}</td>
                     <td style={{ textAlign: "center" }}>
-                      <b style={{ color: xl.mau, fontSize: 16 }}>{e.diem}</b>
+                      <b style={{ color: xl.mau, fontSize: 16 }}>{e.diemHienThi}</b>
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <span

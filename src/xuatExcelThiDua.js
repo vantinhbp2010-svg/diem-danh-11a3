@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import {
   tenTuan,
   khoangNgayTuan,
@@ -12,6 +11,8 @@ import { tinhDiemTruTuDong } from "./tinhDiemTuDong";
  * Xuất Excel điểm thi đua 1 tuần
  */
 export async function xuatExcelTuan(maLop, tuanCode, students) {
+  const XLSX = await import("xlsx");
+
   // Lấy điểm nhập tay
   const duLieu = await getThiDuaTuan(maLop, tuanCode);
 
@@ -87,6 +88,8 @@ export async function xuatExcelTuan(maLop, tuanCode, students) {
  * Xuất Excel điểm thi đua 1 tháng (nhiều tuần)
  */
 export async function xuatExcelThang(maLop, tuanCode, students) {
+  const XLSX = await import("xlsx");
+
   // Từ tuần hiện tại → xác định các tuần trong cùng tháng
   const { layKhoangNgayTuanHoc } = await import("./diemThiDua");
   const { start } = layKhoangNgayTuanHoc(tuanCode);

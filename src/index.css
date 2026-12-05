@@ -183,7 +183,7 @@ code {
   }
 
   #root .camera-log {
-    max-height: 50dvh;
+    max-height: 40dvh;
     overflow-y: auto;
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;

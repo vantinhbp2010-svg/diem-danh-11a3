@@ -9,11 +9,57 @@ const DOC_REF = doc(db, "diemdanh", "thiDua");
  */
 export async function getThiDuaAll() {
   const snap = await getDoc(DOC_REF);
-  return snap.exists() ? snap.data().data || {} : {};
+  const all = snap.exists() ? snap.data().data || {} : {};
+
+  Object.entries(all).forEach(([maLop, tuanData]) => {
+    Object.entries(tuanData || {}).forEach(([tuanISO, data]) => {
+      if (data && typeof data === "object") {
+        all[maLop][tuanISO] = chuanHoaTuan(data);
+      }
+    });
+  });
+
+  return all;
 }
 
 async function saveThiDuaAll(data) {
   await setDoc(DOC_REF, { data });
+}
+
+function tinhDiemNhapTay(mucDiem) {
+  const viPham = Array.isArray(mucDiem?.viPham) ? mucDiem.viPham : [];
+  const khenThuong = Array.isArray(mucDiem?.khenThuong)
+    ? mucDiem.khenThuong
+    : [];
+  return (
+    DIEM_BAN_DAU +
+    viPham.reduce((tong, item) => tong + (Number(item?.diem) || 0), 0) +
+    khenThuong.reduce((tong, item) => tong + (Number(item?.diem) || 0), 0)
+  );
+}
+
+function chuanHoaMucDiem(mucDiem) {
+  const viPham = Array.isArray(mucDiem?.viPham) ? mucDiem.viPham : [];
+  const khenThuong = Array.isArray(mucDiem?.khenThuong)
+    ? mucDiem.khenThuong
+    : [];
+  const normalized = { ...mucDiem, viPham, khenThuong };
+  normalized.diem = tinhDiemNhapTay(normalized);
+  return normalized;
+}
+
+function chuanHoaTuan(tuanData) {
+  const caNhan = Object.fromEntries(
+    Object.entries(tuanData.caNhan || {}).map(([studentId, diem]) => [
+      studentId,
+      chuanHoaMucDiem(diem),
+    ])
+  );
+  return {
+    ...tuanData,
+    lop: chuanHoaMucDiem(tuanData.lop || {}),
+    caNhan,
+  };
 }
 
 /**
@@ -30,7 +76,7 @@ export async function getThiDuaTuan(maLop, tuanISO) {
       caNhan: {},
     };
   }
-  return cuaLop[tuanISO];
+  return chuanHoaTuan(cuaLop[tuanISO]);
 }
 
 /**
@@ -61,10 +107,7 @@ export async function themChoLop(maLop, tuanISO, item) {
     lop.khenThuong.push(item);
   }
 
-  let diem = DIEM_BAN_DAU;
-  lop.viPham.forEach((v) => (diem += v.diem));
-  lop.khenThuong.forEach((k) => (diem += k.diem));
-  lop.diem = diem;
+  lop.diem = tinhDiemNhapTay(lop);
 
   await saveThiDuaAll(all);
   return lop;
@@ -99,10 +142,7 @@ export async function themChoCaNhan(maLop, tuanISO, studentId, item) {
     hs.khenThuong.push(item);
   }
 
-  let diem = DIEM_BAN_DAU;
-  hs.viPham.forEach((v) => (diem += v.diem));
-  hs.khenThuong.forEach((k) => (diem += k.diem));
-  hs.diem = diem;
+  hs.diem = tinhDiemNhapTay(hs);
 
   await saveThiDuaAll(all);
   return hs;
@@ -119,10 +159,7 @@ export async function xoaCuaLop(maLop, tuanISO, index, loai) {
   if (loai === "viPham") lop.viPham.splice(index, 1);
   else lop.khenThuong.splice(index, 1);
 
-  let diem = DIEM_BAN_DAU;
-  lop.viPham.forEach((v) => (diem += v.diem));
-  lop.khenThuong.forEach((k) => (diem += k.diem));
-  lop.diem = diem;
+  lop.diem = tinhDiemNhapTay(lop);
 
   await saveThiDuaAll(all);
 }
@@ -144,10 +181,20 @@ export async function xoaCuaCaNhan(maLop, tuanISO, studentId, index, loai) {
   if (loai === "viPham") hs.viPham.splice(index, 1);
   else hs.khenThuong.splice(index, 1);
 
-  let diem = DIEM_BAN_DAU;
-  hs.viPham.forEach((v) => (diem += v.diem));
-  hs.khenThuong.forEach((k) => (diem += k.diem));
-  hs.diem = diem;
+  hs.diem = tinhDiemNhapTay(hs);
 
   await saveThiDuaAll(all);
+}
+
+export async function resetDiemThiDua(maLop) {
+  if (!maLop) throw new Error("Mã lớp không hợp lệ");
+
+  const all = await getThiDuaAll();
+  delete all[maLop];
+  await saveThiDuaAll(all);
+
+  return {
+    lop: { diem: DIEM_BAN_DAU, viPham: [], khenThuong: [] },
+    caNhan: {},
+  };
 }
