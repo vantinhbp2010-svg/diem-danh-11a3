@@ -6,9 +6,12 @@ import {
   FieldPath,
   getDoc,
   getDocs,
+  onSnapshot,
+  query,
   runTransaction,
   setDoc,
   updateDoc,
+  where,
 } from "firebase/firestore";
 import {
   tinhTrangThai,
@@ -20,10 +23,13 @@ import {
   TKB_CHIEU,
 } from "./thoiKhoaBieu";
 import {
-  DIEM_TRU_CO_PHEP,
   DIEM_TRU_DI_TRE,
   DIEM_TRU_VANG_KHONG_PHEP,
 } from "./diemThiDua";
+import {
+  laChoDuyet,
+  laCoPhepDuocDuyet,
+} from "./utils/attendanceApproval";
 
 const ATTENDANCE_CACHE_TTL_MS = 5_000;
 const attendanceCache = new Map();
@@ -153,6 +159,28 @@ export async function getAttendanceByMonth(month) {
     }
     throw error;
   }
+}
+
+export function invalidateAttendanceCacheForDate(date) {
+  invalidateAttendanceMonth(monthOfDate(date));
+}
+
+export function subscribeToPendingAbsenceRequests(onUpdate, onError) {
+  const pendingRequests = query(
+    collection(db, "donXinNghi"),
+    where("trangThai", "==", "ChoDuyet")
+  );
+  return onSnapshot(
+    pendingRequests,
+    (snapshot) => {
+      onUpdate(
+        snapshot.docs
+          .map((item) => ({ id: item.id, ...item.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      );
+    },
+    onError
+  );
 }
 
 export async function getAttendanceBetween(startDate, endDate) {
@@ -373,9 +401,26 @@ export async function getDanhSachNgay() {
   return Object.keys(all).sort().reverse();
 }
 
-export async function updateAttendance(studentId, date, buoi, tiet, trangThai, gioVao) {
+export async function updateAttendance(
+  studentId,
+  date,
+  buoi,
+  tiet,
+  trangThai,
+  gioVao,
+  minhChung = null
+) {
   const month = monthOfDate(date);
   const keyTiet = `tiet${tiet}`;
+  const laCoPhep = trangThai === "Có phép";
+  if (
+    ["Chờ duyệt", "ChoDuyet", "GiaoVienDaDuyet", "AdminDaDuyet"].includes(
+      trangThai
+    )
+  ) {
+    throw new Error("Hãy gửi đơn xin nghỉ qua chức năng Gửi đơn xin nghỉ.");
+  }
+  const trangThaiLuu = trangThai;
   let diemTru = 0;
   let phutTre = 0;
 
@@ -389,47 +434,36 @@ export async function updateAttendance(studentId, date, buoi, tiet, trangThai, g
       phutTre = (h2 * 60 + m2) - (h1 * 60 + m1);
       if (phutTre < 0) phutTre = 0;
     }
-  } else if (trangThai === "Vắng") {
+  } else if (trangThaiLuu === "Vắng") {
     diemTru = -DIEM_TRU_VANG_KHONG_PHEP;
-  } else if (trangThai === "Có phép") {
-    diemTru = -DIEM_TRU_CO_PHEP;
+  }
+
+  if (laCoPhep) {
+    if (typeof minhChung !== "string" || !minhChung.trim()) {
+      throw new Error("Vui lòng tải ảnh minh chứng cho trường hợp vắng có phép");
+    }
+    diemTru = 0;
+  }
+
+  const record = {
+    trangThai: trangThaiLuu,
+    gioVao: gioVao || null,
+    phutTre,
+    diemTru,
+  };
+  if (laCoPhep) {
+    record.minhChung = minhChung.trim();
+    record.adminDuyet = true;
+  } else if (trangThaiLuu === "Vắng") {
+    record.adminDuyet = false;
   }
 
   await updateAttendanceFields(month, [
     {
       segments: [date, studentId, buoi, keyTiet],
-      value: { trangThai, gioVao: gioVao || null, phutTre, diemTru },
+      value: record,
     },
   ]);
-}
-
-export async function xacNhanKhongVang(studentId, date, buoi, tiet) {
-  const month = monthOfDate(date);
-  const keyTiet = `tiet${tiet}`;
-  const ref = attendanceRef(month);
-  const fieldPath = new FieldPath("data", date, studentId, buoi, keyTiet);
-  const confirmed = await runTransaction(db, async (transaction) => {
-    const snapshot = await transaction.get(ref);
-    const current = snapshot.exists()
-      ? snapshot.data().data?.[date]?.[studentId]?.[buoi]?.[keyTiet]
-      : null;
-    if (!current || current.trangThai !== "Vắng") return false;
-
-    transaction.update(ref, fieldPath, {
-      trangThai: "Có phép",
-      gioVao: null,
-      phutTre: 0,
-      diemTru: -DIEM_TRU_CO_PHEP,
-      ghiChu: "GV xác nhận vắng có phép",
-    });
-    return true;
-  });
-
-  if (!confirmed) {
-    return { ok: false, message: "Chỉ xác nhận được khi đang Vắng" };
-  }
-  invalidateAttendanceMonth(month);
-  return { ok: true };
 }
 
 export async function xoaDiemDanhTheoNgay(studentId, date, buoi, tiet) {
@@ -575,7 +609,11 @@ export async function tinhThongKeThang(thang, students) {
             thongKe[s.id].dungGio++;
           } else if (t.trangThai === "Đi trễ") {
             thongKe[s.id].diTre++;
-          } else if (t.trangThai === "Vắng") {
+          } else if (
+            t.trangThai === "Vắng" ||
+            laChoDuyet(t) ||
+            (t.trangThai === "Có phép" && !laCoPhepDuocDuyet(t))
+          ) {
             thongKe[s.id].vang++;
           }
         });

@@ -2,6 +2,12 @@ import { lazy, memo, Suspense, useState, useRef, useEffect } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { hoiChatBot, resetHistory } from "./groq";
 import { confirmToast } from "./utils/toast";
+import {
+  dinhDangThoiGianConLai,
+  ghiNhanViPham,
+  kiemTraTuCam,
+  layTrangThaiDaoDucAI,
+} from "./utils/daoDucAI";
 import "./App.css";
 
 const ChatMessage = memo(lazy(() => import("./ChatMessage")));
@@ -17,7 +23,16 @@ export default function ChatBot() {
   ]);
   const [dangGoi, setDangGoi] = useState(false);
   const [input, setInput] = useState("");
+  const [trangThaiDaoDuc, setTrangThaiDaoDuc] = useState(() =>
+    layTrangThaiDaoDucAI()
+  );
+  const [thoiGianHienTai, setThoiGianHienTai] = useState(() => Date.now());
   const cuonRef = useRef(null);
+  const thoiGianConLai = Math.max(
+    0,
+    trangThaiDaoDuc.thoiGianHetPhat - thoiGianHienTai
+  );
+  const dangBiPhat = thoiGianConLai > 0;
 
   useEffect(() => {
     if (cuonRef.current) {
@@ -25,9 +40,30 @@ export default function ChatBot() {
     }
   }, [tinNhan]);
 
+  useEffect(() => {
+    function capNhatThoiGianPhat() {
+      setTrangThaiDaoDuc(layTrangThaiDaoDucAI());
+      setThoiGianHienTai(Date.now());
+    }
+
+    capNhatThoiGianPhat();
+    const timer = setInterval(capNhatThoiGianPhat, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   async function guiTin() {
     const cauHoi = input.trim();
-    if (!cauHoi || dangGoi) return;
+    if (!cauHoi || dangGoi || dangBiPhat) return;
+
+    if (kiemTraTuCam(cauHoi)) {
+      const trangThaiMoi = ghiNhanViPham();
+      const canhBao = `⚠️ Vui lòng sử dụng ngôn từ chuẩn mực. Đây là lần cảnh báo thứ ${trangThaiMoi.soLanViPham}/3.`;
+      setTrangThaiDaoDuc(trangThaiMoi);
+      setThoiGianHienTai(Date.now());
+      setTinNhan((prev) => [...prev, { vai: "bot", noiDung: canhBao }]);
+      setInput("");
+      return;
+    }
 
     setTinNhan((prev) => [
       ...prev,
@@ -182,20 +218,29 @@ export default function ChatBot() {
 
             {/* Nhắc người dùng tránh gửi tin nhắn quá nhanh */}
             <div className="chatbot-note">
-              ⚠️ Vui lòng không gửi tin nhắn quá nhanh để tránh bị giới hạn.
+              {dangBiPhat
+                ? `⏳ Vui lòng đợi ${dinhDangThoiGianConLai(thoiGianConLai)} để tiếp tục chat.`
+                : "⚠️ Vui lòng không gửi tin nhắn quá nhanh để tránh bị giới hạn."}
             </div>
 
             <div className="chatbot-input">
               <input
                 type="text"
-                placeholder="Hỏi về nội quy hoặc bài tập..."
+                placeholder={
+                  dangBiPhat
+                    ? `Vui lòng đợi ${dinhDangThoiGianConLai(thoiGianConLai)} để tiếp tục chat`
+                    : "Hỏi về nội quy hoặc bài tập..."
+                }
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                disabled={dangGoi}
+                disabled={dangGoi || dangBiPhat}
                 autoFocus
               />
-              <button onClick={guiTin} disabled={dangGoi || !input.trim()}>
+              <button
+                onClick={guiTin}
+                disabled={dangGoi || dangBiPhat || !input.trim()}
+              >
                 ➤
               </button>
             </div>

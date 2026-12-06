@@ -25,13 +25,12 @@ import {
   xoaTatCaCuaHocSinh,
   getAttendanceByDate,
   updateAttendance,
+  invalidateAttendanceCacheForDate,
   xoaDiemDanhTheoNgay,
   tinhThongKeThang,
-  xacNhanKhongVang,
   restoreAttendanceSession,
   syncQueuedAttendance,
 } from "./storage";
-import { DIEM_TRU_CO_PHEP } from "./diemThiDua";
 import {
   queueOfflineAction,
   readOfflineQueue,
@@ -48,6 +47,7 @@ import SoundSettings from "./components/SoundSettings";
 import PasswordSettings from "./components/PasswordSettings";
 import { playAttendance, playError } from "./utils/sound";
 import { confirmToast } from "./utils/toast";
+import { adminRequest } from "./utils/adminRequest";
 import "./App.css";
 
 function mergeQueuedAttendance(attendanceForDate, date) {
@@ -127,6 +127,7 @@ export default function App() {
   const [nhom, setNhom] = useState("diemdanh");
   const [tabCon, setTabCon] = useState("homnay");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isTeacher, setIsTeacher] = useState(false);
   const [attendance, setAttendance] = useState({});
   const [loadingAttendance, setLoadingAttendance] = useState(true);
   const [today, setToday] = useState(() => layNgayHomNay());
@@ -152,8 +153,9 @@ export default function App() {
   } = useStudents();
 
   useEffect(() => {
-    return subscribeTeacherState(({ isAdmin: admin }) => {
+    return subscribeTeacherState(({ isAdmin: admin, isTeacher: teacher }) => {
       setIsAdmin(admin === true);
+      setIsTeacher(teacher === true);
     });
   }, []);
 
@@ -173,18 +175,20 @@ export default function App() {
 
   useEffect(() => {
     async function initApp() {
-      try {
-        const { tuDongChuyenVang } = await import("./storage");
-        await tuDongChuyenVang();
-      } catch (error) {
-        console.error("Lỗi khởi tạo app:", error);
+      if (isAdmin) {
+        try {
+          const { tuDongChuyenVang } = await import("./storage");
+          await tuDongChuyenVang();
+        } catch (error) {
+          console.error("Lỗi khởi tạo app:", error);
+        }
       }
 
       await loadData();
     }
 
     initApp();
-  }, [loadData]);
+  }, [isAdmin, loadData]);
 
   // ============ LOAD DATA ============
   const refresh = useCallback(async () => {
@@ -201,7 +205,7 @@ export default function App() {
   useEffect(() => {
     let syncing = false;
     async function syncQueued() {
-      if (syncing || !navigator.onLine) return;
+      if (!isAdmin || syncing || !navigator.onLine) return;
       syncing = true;
       try {
         if (readOfflineQueue().length === 0) return;
@@ -231,10 +235,14 @@ export default function App() {
     window.addEventListener("online", syncQueued);
     if (navigator.onLine) syncQueued();
     return () => window.removeEventListener("online", syncQueued);
-  }, [refresh, showToast]);
+  }, [isAdmin, refresh, showToast]);
 
   // ============ ĐIỂM DANH ============
   const handleMark = useCallback(async (id, buoi, tiet, { sound = true } = {}) => {
+    if (!isAdmin) {
+      showToast({ type: "error", message: "Chỉ Admin mới được điểm danh trực tiếp." });
+      return { ok: false, message: "Không có quyền điểm danh." };
+    }
     const date = layNgayHomNay();
     const keyTiet = `tiet${tiet}`;
     const requestKey = `${date}:${id}:${buoi}:${tiet}`;
@@ -354,9 +362,13 @@ export default function App() {
     } finally {
       markingAttendance.current.delete(requestKey);
     }
-  }, [attendance, showToast]);
+  }, [attendance, isAdmin, showToast]);
 
   const handleXoa = useCallback(async (id, buoi, tiet) => {
+    if (!isAdmin) {
+      showToast({ type: "error", message: "Chỉ Admin mới được xóa điểm danh." });
+      return;
+    }
     const hs = students.find((s) => s.id === id);
     if (!(await confirmToast({
       message: `Xóa điểm danh tiết ${tiet} buổi ${
@@ -391,54 +403,37 @@ export default function App() {
     } catch (err) {
       showToast({ type: "error", message: "Lỗi xóa: " + err.message });
     }
-  }, [students, attendance, refresh, showToast]);
+  }, [isAdmin, students, attendance, refresh, showToast]);
 
-  const handleSuaHomNay = useCallback(async (id, buoi, tiet, status, time) => {
+  const handleSuaHomNay = useCallback(async (
+    id,
+    buoi,
+    tiet,
+    status,
+    time,
+    minhChung
+  ) => {
+    if (!isAdmin) {
+      showToast({ type: "error", message: "Chỉ Admin mới được sửa điểm danh." });
+      throw new Error("Không có quyền sửa điểm danh.");
+    }
     try {
       const todayStr = layNgayHomNay();
-      await updateAttendance(id, todayStr, buoi, tiet, status, time);
+      await updateAttendance(id, todayStr, buoi, tiet, status, time, minhChung);
 
       showToast({ message: "Đã sửa điểm danh", type: "success" });
       await refresh();
     } catch (err) {
       showToast({ type: "error", message: "Lỗi sửa: " + err.message });
+      throw err;
     }
-  }, [refresh, showToast]);
-
-  const handleXacNhan = useCallback(async (id, buoi, tiet) => {
-    const hs = students.find((s) => s.id === id);
-    if (!(await confirmToast({
-      message: `Xác nhận "${hs?.name}" VẮNG CÓ PHÉP tiết ${tiet} buổi ${
-          buoi === "sang" ? "sáng" : "chiều"
-        }?\n\n→ ${
-          DIEM_TRU_CO_PHEP === 0
-            ? "Không trừ điểm."
-            : `Trừ ${DIEM_TRU_CO_PHEP}đ.`
-        }`,
-    }))) return;
-
-    try {
-      const res = await xacNhanKhongVang(id, today, buoi, tiet);
-      if (res.ok) {
-        showToast({
-          message: `Đã xác nhận: ${hs?.name} — vắng có phép (${
-            DIEM_TRU_CO_PHEP === 0
-              ? "không trừ điểm"
-              : `trừ ${DIEM_TRU_CO_PHEP}đ`
-          })`,
-          type: "success",
-        });
-        playAttendance();
-        await refresh();
-      } else {
-        showToast({ message: res.message, type: "warning" });
-      }
-    } catch (err) {
-      showToast({ type: "error", message: "Lỗi: " + err.message });
-    }
-  }, [students, today, refresh, showToast]);
+  }, [isAdmin, refresh, showToast]);
 
   const handleXoaTatCa = useCallback(async (id) => {
+    if (!isAdmin) {
+      showToast({ type: "error", message: "Chỉ Admin mới được xóa dữ liệu điểm danh." });
+      return;
+    }
     const hs = students.find((s) => s.id === id);
     if (!(await confirmToast({
       message: `XÓA TẤT CẢ dữ liệu của:\n\n${hs?.name} (${hs?.id})\n\n` +
@@ -456,7 +451,7 @@ export default function App() {
     } catch (err) {
       showToast({ type: "error", message: "Lỗi xóa: " + err.message });
     }
-  }, [students, maLop, refresh, showToast]);
+  }, [isAdmin, students, maLop, refresh, showToast]);
 
   // ============ LỊCH SỬ ============
   const loadLichSu = useCallback(async () => {
@@ -487,13 +482,82 @@ export default function App() {
     }
   }, [showToast]);
 
-  const handleSuaDiemDanh = useCallback(async (studentId, buoi, status, time) => {
-    await updateAttendance(studentId, ngayXem, buoi, 1, status, time);
-    showToast({ message: "Đã sửa điểm danh", type: "success" });
-    await doiNgay(ngayXem);
-  }, [ngayXem, doiNgay, showToast]);
+  const handleSuaDiemDanh = useCallback(async (
+    studentId,
+    buoi,
+    tiet,
+    status,
+    time,
+    minhChung
+  ) => {
+    if (!isAdmin) {
+      showToast({ type: "error", message: "Chỉ Admin mới được sửa điểm danh." });
+      throw new Error("Không có quyền sửa điểm danh.");
+    }
+    try {
+      await updateAttendance(
+        studentId,
+        ngayXem,
+        buoi,
+        tiet,
+        status,
+        time,
+        minhChung
+      );
+      showToast({ message: "Đã sửa điểm danh", type: "success" });
+      await doiNgay(ngayXem);
+    } catch (error) {
+      showToast({ type: "error", message: "Lỗi sửa: " + error.message });
+      throw error;
+    }
+  }, [isAdmin, ngayXem, doiNgay, showToast]);
+
+  const handleSubmitAbsenceRequest = useCallback(async (request) => {
+    if (!isTeacher || isAdmin) {
+      throw new Error("Chỉ Giáo viên mới được gửi đơn xin nghỉ.");
+    }
+    await adminRequest("/api/teacher/submit-absence-request", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+    invalidateAttendanceCacheForDate(request.date);
+    showToast({
+      type: "success",
+      message: "Đã gửi đơn xin nghỉ. Các tiết vẫn tính vắng cho đến khi Admin duyệt.",
+    });
+    if (request.date === layNgayHomNay()) await refresh();
+    if (request.date === ngayXem) await doiNgay(request.date);
+  }, [isAdmin, isTeacher, ngayXem, refresh, doiNgay, showToast]);
+
+  const handleReviewAbsenceRequest = useCallback(async (requestId, quyetDinh) => {
+    if (!isAdmin) {
+      showToast({ type: "error", message: "Chỉ Admin mới có quyền duyệt đơn xin nghỉ." });
+      return;
+    }
+    try {
+      const result = await adminRequest("/api/admin/review-absence-request", {
+        method: "POST",
+        body: JSON.stringify({ requestId, quyetDinh }),
+      });
+      invalidateAttendanceCacheForDate(result.date);
+      showToast({
+        type: "success",
+        message: result.trangThai === "AdminDaDuyet"
+          ? "Đã duyệt đơn; các tiết liên quan được tính Có phép."
+          : "Đã từ chối đơn; học sinh tiếp tục bị tính vắng.",
+      });
+      if (result.date === layNgayHomNay()) await refresh();
+      if (result.date === ngayXem) await doiNgay(result.date);
+    } catch (error) {
+      showToast({ type: "error", message: "Không thể xử lý đơn: " + error.message });
+    }
+  }, [isAdmin, ngayXem, refresh, doiNgay, showToast]);
 
   const handleXoaNgay = useCallback(async (studentId, buoi) => {
+    if (!isAdmin) {
+      showToast({ type: "error", message: "Chỉ Admin mới được xóa điểm danh." });
+      return;
+    }
     const hs = students.find((s) => s.id === studentId);
     if (!(await confirmToast({
       message: `Xóa TẤT CẢ điểm danh ${buoi === "sang" ? "sáng" : "chiều"} ngày ${
@@ -525,7 +589,7 @@ export default function App() {
     } catch (error) {
       showToast({ type: "error", message: "Lỗi xóa: " + error.message });
     }
-  }, [students, ngayXem, attendanceNgay, doiNgay, showToast]);
+  }, [isAdmin, students, ngayXem, attendanceNgay, doiNgay, showToast]);
 
   // ============ THỐNG KÊ ============
   const loadThongKe = useCallback(async (thang) => {
@@ -1086,12 +1150,14 @@ export default function App() {
               >
                 📋 Hôm nay
               </button>
-              <button
-                className={tabCon === "camera" ? "active" : ""}
-                onClick={() => setTabCon("camera")}
-              >
-                🎥 Camera AI
-              </button>
+              {isAdmin && (
+                <button
+                  className={tabCon === "camera" ? "active" : ""}
+                  onClick={() => setTabCon("camera")}
+                >
+                  🎥 Camera AI
+                </button>
+              )}
               <button
                 className={tabCon === "lichsu" ? "active" : ""}
                 onClick={() => {
@@ -1130,13 +1196,16 @@ export default function App() {
                       onXoa={handleXoa}
                       onXoaTatCa={handleXoaTatCa}
                       onSua={handleSuaHomNay}
-                      onXacNhan={handleXacNhan}
+                      onReview={handleReviewAbsenceRequest}
+                      onGuiDon={handleSubmitAbsenceRequest}
+                      isAdmin={isAdmin}
+                      isTeacher={isTeacher}
                       loading={loadingAttendance}
                     />
                   </Suspense>
                 </motion.div>
               )}
-              {tabCon === "camera" && (
+              {tabCon === "camera" && isAdmin && (
                 <motion.div
                   key="camera"
                   initial={{ opacity: 0, y: 20, scale: 0.98 }}
@@ -1169,7 +1238,9 @@ export default function App() {
                       loading={loadingLichSu}
                       onDoiNgay={doiNgay}
                       onSua={handleSuaDiemDanh}
+                      onReview={handleReviewAbsenceRequest}
                       onXoa={handleXoaNgay}
+                      isAdmin={isAdmin}
                     />
                   </Suspense>
                 </motion.div>

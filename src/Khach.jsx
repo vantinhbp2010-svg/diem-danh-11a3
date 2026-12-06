@@ -7,6 +7,12 @@ import News from "./News";
 import { SkeletonLoading } from "./UxComponents";
 import SkeletonCard from "./components/skeleton/SkeletonCard";
 import SkeletonTable from "./components/skeleton/SkeletonTable";
+import ImageLightbox from "./components/ImageLightbox";
+import {
+  laChoDuyet,
+  laCoPhepDuocDuyet,
+  laGiaoVienDaDuyet,
+} from "./utils/attendanceApproval";
 import "./App.css";
 
 const TabThiDua = lazy(() => import("./TabThiDua"));
@@ -229,6 +235,8 @@ export default function Khach() {
 
 /* ---------- BẢNG ĐIỂM DANH CHO KHÁCH ---------- */
 function TabBangKhach({ students, attendance, today, buoi, loading }) {
+  const [xemAnh, setXemAnh] = useState(null);
+
   if (loading) {
     return (
       <div className="skeleton-dashboard" role="status" aria-label="Đang tải điểm danh">
@@ -241,8 +249,10 @@ function TabBangKhach({ students, attendance, today, buoi, loading }) {
   const dem = { "Đúng giờ": 0, "Đi trễ": 0, "Có phép": 0, "Vắng": 0 };
   students.forEach((s) => {
     const a = getAttendanceForSession(attendance[s.id], buoi);
-    if (!a) {
+    if (!a || laChoDuyet(a)) {
       dem["Vắng"]++;
+    } else if (laCoPhepDuocDuyet(a)) {
+      dem["Có phép"]++;
     } else {
       const status = a.trangThai || a.status;
       if (Object.prototype.hasOwnProperty.call(dem, status)) dem[status]++;
@@ -298,16 +308,26 @@ function TabBangKhach({ students, attendance, today, buoi, loading }) {
             {students.map((s, i) => {
               const a = getAttendanceForSession(attendance[s.id], buoi);
               const statusValue = a?.trangThai || a?.status;
+              const dangChoDuyet = laChoDuyet(a);
               let status = "❌ Vắng";
               let cls = "vang";
-              if (a) {
+              if (a?.donXinNghiStatus === "ChoDuyet") {
+                status = "⏳ Chờ Admin duyệt";
+                cls = "tre";
+              } else if (laGiaoVienDaDuyet(a)) {
+                status = "⏳ Chờ Admin duyệt";
+                cls = "tre";
+              } else if (dangChoDuyet) {
+                status = "⏳ Chờ duyệt";
+                cls = "tre";
+              } else if (a) {
                 if (statusValue === "Đúng giờ") {
                   status = "✅ Đúng giờ";
                   cls = "dunggio";
                 } else if (statusValue === "Đi trễ") {
                   status = "🟡 Đi trễ";
                   cls = "tre";
-                } else if (statusValue === "Có phép") {
+                } else if (laCoPhepDuocDuyet(a)) {
                   status = "📝 Có phép";
                   cls = "dunggio";
                 } else if (statusValue === "Vắng") {
@@ -319,7 +339,26 @@ function TabBangKhach({ students, attendance, today, buoi, loading }) {
                 <tr key={s.id} className={cls}>
                   <td>{i + 1}</td>
                   <td>{s.name}</td>
-                  <td>{status}</td>
+                  <td>
+                    {status}
+                    {a?.minhChung &&
+                      (dangChoDuyet || laCoPhepDuocDuyet(a)) && (
+                      <button
+                        type="button"
+                        onClick={() => setXemAnh(a.minhChung)}
+                        title="Xem ảnh minh chứng"
+                        aria-label={`Xem ảnh minh chứng của ${s.name}`}
+                        style={{
+                          background: "transparent",
+                          color: "inherit",
+                          padding: "2px 6px",
+                          marginLeft: 4,
+                        }}
+                      >
+                        📎
+                      </button>
+                    )}
+                  </td>
                   <td>{a ? a.gioVao || a.time || "—" : "—"}</td>
                 </tr>
               );
@@ -327,18 +366,28 @@ function TabBangKhach({ students, attendance, today, buoi, loading }) {
           </tbody>
         </table>
       </div>
+      {xemAnh && (
+        <ImageLightbox
+          src={xemAnh}
+          alt="Ảnh minh chứng vắng có phép"
+          onClose={() => setXemAnh(null)}
+        />
+      )}
     </>
   );
 }
 
 function getAttendanceForSession(studentAttendance, buoi) {
-  const session = studentAttendance?.[buoi];
-  if (!session) return null;
-  if (session.trangThai || session.status) return session;
+  const hsData = studentAttendance || {};
+  const buoiData = hsData[buoi] || {};
+  if (buoiData.trangThai || buoiData.status) return buoiData;
 
-  const lessonRecords = Object.entries(session)
-    .filter(([key, record]) => /^tiet\d+$/.test(key) && record && typeof record === "object")
-    .sort(([keyA], [keyB]) => Number(keyA.slice(4)) - Number(keyB.slice(4)));
-
-  return lessonRecords[0]?.[1] || null;
+  return (
+    buoiData.tiet1 ||
+    buoiData.tiet2 ||
+    buoiData.tiet3 ||
+    buoiData.tiet4 ||
+    buoiData.tiet5 ||
+    null
+  );
 }

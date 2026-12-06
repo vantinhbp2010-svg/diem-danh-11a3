@@ -10,7 +10,11 @@ export async function login(email, password) {
   try {
     const credential = await signInWithEmailAndPassword(auth, email, password);
     const token = await getIdTokenResult(credential.user, true);
-    if (token.claims.teacher !== true && token.claims.admin !== true) {
+    if (
+      token.claims.teacher !== true &&
+      token.claims.admin !== true &&
+      token.claims.isAdmin !== true
+    ) {
       await signOut(auth);
       return {
         ok: false,
@@ -52,8 +56,11 @@ export function subscribeTeacherState(callback) {
         callback({
           user,
           isTeacher:
-            token.claims.teacher === true || token.claims.admin === true,
-          isAdmin: token.claims.admin === true,
+            token.claims.teacher === true ||
+            token.claims.admin === true ||
+            token.claims.isAdmin === true,
+          isAdmin:
+            token.claims.admin === true || token.claims.isAdmin === true,
         });
       }
     } catch (error) {

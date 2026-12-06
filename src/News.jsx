@@ -8,6 +8,7 @@ import {
   uploadAnh,
 } from "./newsStorage";
 import { confirmToast } from "./utils/toast";
+import { nenAnh } from "./utils/nenAnh";
 import { EmptyState, SkeletonLoading } from "./UxComponents";
 import "./App.css";
 
@@ -42,46 +43,6 @@ export default function News({ laGiaoVien, tenNguoiDung }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Load remote news asynchronously.
     loadData();
   }, [loadData]);
-
-  // Nén ảnh trước khi upload — giảm 3MB → 200KB
-  function nenAnh(file, maxWidth = 1200, quality = 0.75) {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          let w = img.width;
-          let h = img.height;
-          if (w > maxWidth) {
-            h = (h * maxWidth) / w;
-            w = maxWidth;
-          }
-          const canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
-          canvas.toBlob(
-            (blob) => {
-              const newFile = new File(
-                [blob],
-                file.name.replace(/\.[^.]+$/, "") + ".jpg",
-                { type: "image/jpeg" }
-              );
-              resolve({
-                file: newFile,
-                preview: canvas.toDataURL("image/jpeg", quality),
-              });
-            },
-            "image/jpeg",
-            quality
-          );
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
 
   async function chonAnh(e) {
     const file = e.target.files[0];

@@ -35,7 +35,7 @@ function getAdminAuth() {
   return getAuth();
 }
 
-export async function requireAdmin(req, res) {
+async function authenticateRequest(req, res) {
   const authorization = req.headers.authorization || "";
   const match = authorization.match(/^Bearer (.+)$/i);
   if (!match) {
@@ -54,16 +54,37 @@ export async function requireAdmin(req, res) {
 
   try {
     const decodedToken = await auth.verifyIdToken(match[1], true);
-    if (decodedToken.admin !== true) {
-      res.status(403).json({ error: "Bạn không có quyền quản trị." });
-      return null;
-    }
     return { auth, decodedToken };
   } catch (error) {
     console.error("Xác thực yêu cầu quản trị thất bại:", error.code || error.message);
     res.status(401).json({ error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
     return null;
   }
+}
+
+export async function requireStaff(req, res) {
+  const authorization = await authenticateRequest(req, res);
+  if (!authorization) return null;
+
+  const isAdmin =
+    authorization.decodedToken.admin === true ||
+    authorization.decodedToken.isAdmin === true;
+  const isTeacher = authorization.decodedToken.teacher === true;
+  if (!isAdmin && !isTeacher) {
+    res.status(403).json({ error: "Bạn không có quyền xử lý đơn xin nghỉ." });
+    return null;
+  }
+  return { ...authorization, isAdmin, isTeacher: !isAdmin && isTeacher };
+}
+
+export async function requireAdmin(req, res) {
+  const authorization = await requireStaff(req, res);
+  if (!authorization) return null;
+  if (!authorization.isAdmin) {
+    res.status(403).json({ error: "Bạn không có quyền quản trị." });
+    return null;
+  }
+  return authorization;
 }
 
 export function getAdminAuthInstance() {

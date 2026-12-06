@@ -3,7 +3,7 @@
 const NGAY_KHAI_GIANG = new Date("2026-09-05");
 
 export const DIEM_TRU_VANG_KHONG_PHEP = 5;
-export const DIEM_TRU_CO_PHEP = 5;
+export const DIEM_TRU_CO_PHEP = 0;
 export const DIEM_TRU_DI_TRE = 3;
 
 // ============ DANH SÁCH VI PHẠM ============

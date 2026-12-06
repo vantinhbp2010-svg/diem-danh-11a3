@@ -1,11 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && (
+          request.auth.token.get('admin', false) == true
+          || request.auth.token.get('isAdmin', false) == true
+        );
+    }
+
     function isStaff() {
       return request.auth != null
         && (
           request.auth.token.get('teacher', false) == true
-          || request.auth.token.get('admin', false) == true
+          || isAdmin()
         );
     }
 
@@ -65,9 +73,16 @@ service cloud.firestore {
         && (
           documentId == 'thongBaoToanTruong'
             ? validAnnouncement()
-            : validDataEnvelope()
+            : isAdmin() && validDataEnvelope()
         );
-      allow delete: if isStaff();
+      allow delete: if documentId == 'thongBaoToanTruong'
+        ? isStaff()
+        : isAdmin();
+    }
+
+    match /donXinNghi/{requestId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     match /lop/{classId} {

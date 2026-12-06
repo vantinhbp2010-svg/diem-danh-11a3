@@ -4,6 +4,14 @@ import ModalPortal from "../ModalPortal";
 import { layGioPhutHienTai, layNgayHomNay } from "../thoiKhoaBieu";
 import AnimatedNumber from "./AnimatedNumber";
 import { SkeletonLoading } from "../UxComponents";
+import AttendanceProofField from "../components/AttendanceProofField";
+import AbsenceRequestList from "../components/AbsenceRequestList";
+import ImageLightbox from "../components/ImageLightbox";
+import {
+  laChoDuyet,
+  laCoPhepDuocDuyet,
+  laGiaoVienDaDuyet,
+} from "../utils/attendanceApproval";
 
 /* =============================================================
    TAB LỊCH SỬ
@@ -15,33 +23,67 @@ function TabLichSu({
   loading,
   onDoiNgay,
   onSua,
+  onReview,
   onXoa,
+  isAdmin = false,
 }) {
   const [buoi, setBuoi] = useState("sang");
   const [tietXem, setTietXem] = useState(1);
   const [suaModal, setSuaModal] = useState(null);
   const [suaStatus, setSuaStatus] = useState("Đúng giờ");
   const [suaTime, setSuaTime] = useState("");
+  const [minhChung, setMinhChung] = useState("");
+  const [suaLoi, setSuaLoi] = useState("");
+  const [dangLuuSua, setDangLuuSua] = useState(false);
+  const [xemAnh, setXemAnh] = useState(null);
 
-  const dem = { "Đúng giờ": 0, "Đi trễ": 0, "Vắng": 0 };
+  const dem = { "Đúng giờ": 0, "Đi trễ": 0, "Vắng": 0, "Có phép": 0 };
   students.forEach((s) => {
     const a = (attendanceNgay[s.id] || {})[buoi]?.[`tiet${tietXem}`];
-    if (!a) dem["Vắng"]++;
+    if (!a || laChoDuyet(a)) dem["Vắng"]++;
+    else if (laCoPhepDuocDuyet(a)) dem["Có phép"]++;
     else dem[a.trangThai] = (dem[a.trangThai] || 0) + 1;
   });
 
   function moSuaModal(studentId) {
+    if (!isAdmin) return;
     const hs = students.find((s) => s.id === studentId);
     const a = (attendanceNgay[studentId] || {})[buoi]?.[`tiet${tietXem}`];
     setSuaModal({ studentId, hs });
-    setSuaStatus(a?.trangThai || "Đúng giờ");
+    setSuaStatus(
+      laChoDuyet(a) || laCoPhepDuocDuyet(a)
+        ? "Có phép"
+        : a?.trangThai || "Đúng giờ"
+    );
     setSuaTime(a?.gioVao || layGioPhutHienTai());
+    setMinhChung(a?.minhChung || "");
+    setSuaLoi("");
   }
 
-  function luuSua() {
-    if (suaModal) {
-      onSua(suaModal.studentId, buoi, suaStatus, suaTime);
+  async function luuSua() {
+    if (!isAdmin || !suaModal) return;
+    if (suaStatus === "Có phép" && !minhChung) {
+      setSuaLoi("Vui lòng tải ảnh minh chứng cho trường hợp vắng có phép");
+      return;
+    }
+
+    setDangLuuSua(true);
+    setSuaLoi("");
+    try {
+      await onSua(
+        suaModal.studentId,
+        buoi,
+        tietXem,
+        suaStatus,
+        suaTime,
+        suaStatus === "Có phép" ? minhChung : null
+      );
       setSuaModal(null);
+    } catch (error) {
+      console.error("Lỗi sửa điểm danh lịch sử:", error);
+      setSuaLoi(error.message || "Không thể lưu điểm danh.");
+    } finally {
+      setDangLuuSua(false);
     }
   }
 
@@ -57,7 +99,6 @@ function TabLichSu({
   const tenThu = new Date(`${y}-${m}-${d}`).toLocaleDateString("vi-VN", {
     weekday: "long",
   });
-
   return (
     <>
       <div className="chon-buoi" style={{ marginBottom: 15 }}>
@@ -140,10 +181,21 @@ function TabLichSu({
         <div className="card tre">
           🟡 Đi trễ <b><AnimatedNumber value={dem["Đi trễ"]} /></b>
         </div>
+        {dem["Có phép"] > 0 && (
+          <div className="card dunggio">
+            📝 Có phép <b><AnimatedNumber value={dem["Có phép"]} /></b>
+          </div>
+        )}
         <div className="card vang">
           ❌ Vắng <b><AnimatedNumber value={dem["Vắng"]} /></b>
         </div>
       </div>
+
+      <AbsenceRequestList
+        students={students}
+        isAdmin={isAdmin}
+        onReview={onReview}
+      />
 
       <div className="table-responsive" role="region" aria-label="Lịch sử điểm danh" tabIndex={0}>
         <table>
@@ -153,30 +205,62 @@ function TabLichSu({
               <th>Họ tên</th>
               <th>Trạng thái</th>
               <th>Giờ vào</th>
-              <th>Hành động</th>
+              {isAdmin && <th>Hành động</th>}
             </tr>
           </thead>
           <tbody>
           {students.map((s, i) => {
             const a = (attendanceNgay[s.id] || {})[buoi]?.[`tiet${tietXem}`];
+            const dangChoDuyet = laChoDuyet(a);
             let status = "❌ Vắng";
             let cls = "vang";
-            if (a) {
+            if (a?.donXinNghiStatus === "ChoDuyet") {
+              status = "⏳ Chờ Admin duyệt";
+              cls = "tre";
+            } else if (laGiaoVienDaDuyet(a)) {
+              status = "⏳ Đang chờ Admin duyệt";
+              cls = "tre";
+            } else if (dangChoDuyet) {
+              status = "⏳ Chờ duyệt";
+              cls = "tre";
+            } else if (a) {
               if (a.trangThai === "Đúng giờ") {
                 status = "✅ Đúng giờ";
                 cls = "dunggio";
               } else if (a.trangThai === "Đi trễ") {
                 status = `🟡 Đi trễ (${a.phutTre}p)`;
                 cls = "tre";
+              } else if (laCoPhepDuocDuyet(a)) {
+                status = "📝 Có phép";
+                cls = "dunggio";
               }
             }
             return (
               <tr key={s.id} className={cls}>
                 <td>{i + 1}</td>
                 <td>{s.name}</td>
-                <td>{status}</td>
-                <td>{a ? a.gioVao : "—"}</td>
                 <td>
+                  {status}
+                  {a?.minhChung &&
+                    (dangChoDuyet || laCoPhepDuocDuyet(a)) && (
+                    <button
+                      type="button"
+                      onClick={() => setXemAnh(a.minhChung)}
+                      title="Xem ảnh minh chứng"
+                      aria-label={`Xem ảnh minh chứng của ${s.name}`}
+                      style={{
+                        background: "transparent",
+                        color: "inherit",
+                        padding: "2px 6px",
+                        marginLeft: 4,
+                      }}
+                    >
+                      📎
+                    </button>
+                  )}
+                </td>
+                <td>{a ? a.gioVao : "—"}</td>
+                {isAdmin && <td>
                   <motion.button
                     onClick={() => moSuaModal(s.id)}
                     whileTap={{ scale: 0.97 }}
@@ -202,7 +286,7 @@ function TabLichSu({
                       🗑️
                     </motion.button>
                   )}
-                </td>
+                </td>}
               </tr>
             );
           })}
@@ -211,7 +295,7 @@ function TabLichSu({
       </div>
 
       <AnimatePresence>
-        {suaModal && (
+        {isAdmin && suaModal && (
           <ModalPortal key="sua-diem-danh-lich-su">
             <motion.div
               className="modal-sua"
@@ -239,13 +323,34 @@ function TabLichSu({
                   <label>Trạng thái:</label>
                   <select
                     value={suaStatus}
-                    onChange={(e) => setSuaStatus(e.target.value)}
+                    onChange={(e) => {
+                      setSuaStatus(e.target.value);
+                      setSuaLoi("");
+                    }}
                   >
                     <option value="Đúng giờ">✅ Đúng giờ</option>
                     <option value="Đi trễ">🟡 Đi trễ</option>
                     <option value="Vắng">❌ Vắng</option>
+                    <option value="Có phép">📝 Có phép (Admin xác nhận)</option>
                   </select>
                 </div>
+
+                {suaStatus === "Có phép" && (
+                  <AttendanceProofField
+                    value={minhChung}
+                    onChange={(url) => {
+                      setMinhChung(url);
+                      setSuaLoi("");
+                    }}
+                    disabled={dangLuuSua}
+                  />
+                )}
+
+                {suaLoi && (
+                  <p role="alert" style={{ color: "#b91c1c", fontWeight: 600 }}>
+                    {suaLoi}
+                  </p>
+                )}
 
                 <div className="sua-group">
                   <label>Giờ vào (hh:mm):</label>
@@ -266,10 +371,11 @@ function TabLichSu({
                   </motion.button>
                   <motion.button
                     onClick={luuSua}
+                    disabled={dangLuuSua}
                     whileTap={{ scale: 0.97 }}
                     style={{ background: "#10b981" }}
                   >
-                    ✅ Lưu
+                    {dangLuuSua ? "⏳ Đang lưu..." : "✅ Lưu"}
                   </motion.button>
                 </div>
               </motion.div>
@@ -277,6 +383,13 @@ function TabLichSu({
           </ModalPortal>
         )}
       </AnimatePresence>
+      {xemAnh && (
+        <ImageLightbox
+          src={xemAnh}
+          alt="Ảnh minh chứng vắng có phép"
+          onClose={() => setXemAnh(null)}
+        />
+      )}
     </>
   );
 }
