@@ -31,6 +31,7 @@ import {
   restoreAttendanceSession,
   syncQueuedAttendance,
 } from "./storage";
+import { DIEM_TRU_CO_PHEP } from "./diemThiDua";
 import {
   queueOfflineAction,
   readOfflineQueue,
@@ -409,13 +410,24 @@ export default function App() {
     if (!(await confirmToast({
       message: `Xác nhận "${hs?.name}" VẮNG CÓ PHÉP tiết ${tiet} buổi ${
           buoi === "sang" ? "sáng" : "chiều"
-        }?\n\n→ Chỉ trừ 5đ thay vì 10đ.`,
+        }?\n\n→ ${
+          DIEM_TRU_CO_PHEP === 0
+            ? "Không trừ điểm."
+            : `Trừ ${DIEM_TRU_CO_PHEP}đ.`
+        }`,
     }))) return;
 
     try {
       const res = await xacNhanKhongVang(id, today, buoi, tiet);
       if (res.ok) {
-        showToast({ message: `Đã xác nhận: ${hs?.name} — vắng có phép (chỉ trừ 5đ)`, type: "success" });
+        showToast({
+          message: `Đã xác nhận: ${hs?.name} — vắng có phép (${
+            DIEM_TRU_CO_PHEP === 0
+              ? "không trừ điểm"
+              : `trừ ${DIEM_TRU_CO_PHEP}đ`
+          })`,
+          type: "success",
+        });
         playAttendance();
         await refresh();
       } else {

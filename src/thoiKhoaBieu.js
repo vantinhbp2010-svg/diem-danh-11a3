@@ -1,6 +1,10 @@
 // ============ THỜI KHÓA BIỂU ============
 // Sáng: 5 tiết
 // Chiều: 4 tiết
+import {
+  DIEM_TRU_DI_TRE,
+  DIEM_TRU_VANG_KHONG_PHEP,
+} from "./diemThiDua";
 
 export const GIO_SANG = [
   { tiet: 1, vao: "07:00", ra: "07:45" },
@@ -221,19 +225,31 @@ export function tinhTrangThai(buoi, tiet, gioQuet) {
     typeof gioQuet !== "string" ||
     !/^([01]\d|2[0-3]):[0-5]\d$/.test(gioQuet)
   ) {
-    return { trangThai: "Vắng", phutTre: 0, diemTru: -10 };
+    return {
+      trangThai: "Vắng",
+      phutTre: 0,
+      diemTru: -DIEM_TRU_VANG_KHONG_PHEP,
+    };
   }
 
   const phutVao = gioToPhut(tietInfo.vao);
   const phutRa = gioToPhut(tietInfo.ra);
   const phutQuet = gioToPhut(gioQuet);
   if (phutQuet < 0 || phutQuet >= 24 * 60) {
-    return { trangThai: "Vắng", phutTre: 0, diemTru: -10 };
+    return {
+      trangThai: "Vắng",
+      phutTre: 0,
+      diemTru: -DIEM_TRU_VANG_KHONG_PHEP,
+    };
   }
 
   // ✅ Sau khi hết tiết → VẮNG (không phải đi trễ)
   if (phutQuet > phutRa) {
-    return { trangThai: "Vắng", phutTre: 0, diemTru: -10 };
+    return {
+      trangThai: "Vắng",
+      phutTre: 0,
+      diemTru: -DIEM_TRU_VANG_KHONG_PHEP,
+    };
   }
 
   // ✅ Trong tiết, đúng giờ
@@ -243,7 +259,11 @@ export function tinhTrangThai(buoi, tiet, gioQuet) {
 
   // ✅ Trong tiết, vào muộn → Đi trễ (chỉ trễ tối đa 45p)
   const phutTre = phutQuet - phutVao;
-  return { trangThai: "Đi trễ", phutTre, diemTru: -3 };
+  return {
+    trangThai: "Đi trễ",
+    phutTre,
+    diemTru: -DIEM_TRU_DI_TRE,
+  };
 }
 
 export function tietDaHet(buoi, tiet) {

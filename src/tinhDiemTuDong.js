@@ -1,13 +1,18 @@
 // ============ TÍNH ĐIỂM TRỪ TỰ ĐỘNG TỪ ĐIỂM DANH ============
 // Quy tắc:
-//  - Vắng không phép: -10đ/học sinh/buổi
-//  - Vắng có phép: -5đ/học sinh/buổi
+//  - Vắng không phép: -5đ/học sinh/buổi
+//  - Vắng có phép: -5đ/học sinh/buổi (có thể cấu hình)
 //  - Đi trễ: -3đ/học sinh/tiết
 // TÍNH THEO TUẦN ĐANG XEM (không giới hạn tháng, tránh bug tuần bắc qua tháng)
 
 import { getAttendanceBetween } from "./storage";
 import { getNgayNghi, laNgayNghi } from "./ngayNghiStorage";
-import { layKhoangNgayTuanHoc } from "./diemThiDua";
+import {
+  DIEM_TRU_CO_PHEP,
+  DIEM_TRU_DI_TRE,
+  DIEM_TRU_VANG_KHONG_PHEP,
+  layKhoangNgayTuanHoc,
+} from "./diemThiDua";
 import { layNgayHomNay } from "./thoiKhoaBieu";
 
 export async function tinhDiemTruTuDong(tuanCode, students, maLop) {
@@ -73,15 +78,15 @@ export async function tinhDiemTruTuDong(tuanCode, students, maLop) {
         // Mỗi buổi chỉ phạt vắng một lần, dù nhiều tiết trong buổi đều vắng.
         if (coVang) {
           chiTiet[maHS].vang++;
-          chiTiet[maHS].diemTru -= 10;
+          chiTiet[maHS].diemTru -= DIEM_TRU_VANG_KHONG_PHEP;
         } else if (coCoPhep) {
           chiTiet[maHS].coPhep++;
-          chiTiet[maHS].diemTru -= 5;
+          chiTiet[maHS].diemTru -= DIEM_TRU_CO_PHEP;
         }
 
         if (soLanTre > 0) {
           chiTiet[maHS].diTre += soLanTre;
-          chiTiet[maHS].diemTru -= soLanTre * 3;
+          chiTiet[maHS].diemTru -= soLanTre * DIEM_TRU_DI_TRE;
         }
       });
     });

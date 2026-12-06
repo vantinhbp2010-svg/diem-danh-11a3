@@ -1,17 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isTeacher() {
+    function isStaff() {
       return request.auth != null
         && (
           request.auth.token.get('teacher', false) == true
           || request.auth.token.get('admin', false) == true
         );
-    }
-
-    function isAdmin() {
-      return request.auth != null
-        && request.auth.token.get('admin', false) == true;
     }
 
     function validAnnouncement() {
@@ -64,67 +59,41 @@ service cloud.firestore {
         );
     }
 
-    function validStudentNews() {
-      return validNews()
-        && request.resource.data.vaiTro == 'hocsinh'
-        && request.resource.data.daDuyet == false
-        && request.resource.data.ghim == false;
-    }
-
     match /diemdanh/{documentId} {
-      allow read: if isTeacher()
-        || documentId == 'thongBaoToanTruong'
-        || documentId == 'thiDua'
-        || documentId == 'ngayNghi'
-        || documentId.matches(
-          '^diemdanh_thang_[0-9]{4}-(0[1-9]|1[0-2])$'
+      allow read: if isStaff() || documentId == 'thongBaoToanTruong';
+      allow create, update: if isStaff()
+        && (
+          documentId == 'thongBaoToanTruong'
+            ? validAnnouncement()
+            : validDataEnvelope()
         );
-      allow create, update: if (
-        documentId == 'thongBaoToanTruong'
-        && isAdmin()
-        && validAnnouncement()
-      ) || (
-        documentId in ['thiDua', 'ngayNghi']
-        && isAdmin()
-        && validDataEnvelope()
-      ) || (
-        documentId != 'thongBaoToanTruong'
-        && documentId != 'thiDua'
-        && documentId != 'ngayNghi'
-        && isTeacher()
-        && validDataEnvelope()
-      );
-      allow delete: if false;
+      allow delete: if isStaff();
     }
 
     match /lop/{classId} {
-      allow read: if true;
-      allow create, update: if isTeacher();
-      allow delete: if false;
+      allow read, write: if isStaff();
 
       match /faces/{documentId} {
-        allow read, create, update, delete: if isTeacher();
+        allow read, write: if isStaff();
       }
 
       match /thoiKhoaBieu/{documentId} {
-        allow read: if isTeacher();
-        allow create, update: if isTeacher() && validDataEnvelope();
-        allow delete: if isTeacher();
+        allow read, write: if isStaff();
       }
     }
 
     match /news/{newsId} {
-      allow read: if true;
-      allow create: if (
-        isTeacher() && validNews()
-      ) || (
-        request.auth == null && validStudentNews()
-      );
-      allow update: if isTeacher()
+      allow read: if isStaff()
+        || (
+          resource.data.daDuyet == true
+          && resource.data.vaiTro == 'giaovien'
+        );
+      allow create: if isStaff() && validNews();
+      allow update: if isStaff()
         && validNews()
         && request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly(['daDuyet', 'ghim']);
-      allow delete: if isTeacher();
+      allow delete: if isStaff();
     }
 
     match /{document=**} {

@@ -101,7 +101,7 @@ export async function themChoLop(maLop, tuanISO, item) {
   }
 
   const lop = all[maLop][tuanISO].lop;
-  if (item.diem < 0) {
+  if (item.diem <= 0) {
     lop.viPham.push(item);
   } else {
     lop.khenThuong.push(item);
@@ -136,7 +136,7 @@ export async function themChoCaNhan(maLop, tuanISO, studentId, item) {
   }
 
   const hs = all[maLop][tuanISO].caNhan[studentId];
-  if (item.diem < 0) {
+  if (item.diem <= 0) {
     hs.viPham.push(item);
   } else {
     hs.khenThuong.push(item);

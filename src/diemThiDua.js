@@ -2,6 +2,10 @@
 // Sửa tại đây nếu năm sau khai giảng ngày khác
 const NGAY_KHAI_GIANG = new Date("2026-09-05");
 
+export const DIEM_TRU_VANG_KHONG_PHEP = 5;
+export const DIEM_TRU_CO_PHEP = 5;
+export const DIEM_TRU_DI_TRE = 3;
+
 // ============ DANH SÁCH VI PHẠM ============
 export const DANH_SACH_VI_PHAM = [
   { ma: "VP01", ten: "Vô lễ với giáo viên, CNV", diem: -30 },
@@ -14,8 +18,8 @@ export const DANH_SACH_VI_PHAM = [
   { ma: "VP08", ten: "Sử dụng điện thoại khi chưa được phép", diem: -30 },
   { ma: "VP09", ten: "Không đeo phù hiệu, logo trường", diem: -5 },
   { ma: "VP10", ten: "Vào học muộn trong tiết", diem: -3 },
-  { ma: "VP11", ten: "Vắng học có phép", diem: -5 },
-  { ma: "VP12", ten: "Vắng học không phép", diem: -10 },
+  { ma: "VP11", ten: "Vắng học có phép", diem: -DIEM_TRU_CO_PHEP },
+  { ma: "VP12", ten: "Vắng học không phép", diem: -DIEM_TRU_VANG_KHONG_PHEP },
   { ma: "VP13", ten: "Vắng trong các buổi triệu tập", diem: -10 },
   { ma: "VP14", ten: "Cúp tiết, vắng chào cờ", diem: -10 },
   { ma: "VP15", ten: "Đi dép không đúng quy định", diem: -10 },

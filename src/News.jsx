@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   getAllNews,
   addNews,
@@ -26,21 +26,22 @@ export default function News({ laGiaoVien, tenNguoiDung }) {
   const [xemAnh, setXemAnh] = useState(null);
   const fileInputRef = useRef(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  async function loadData() {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getAllNews();
+      const data = await getAllNews({ includePending: laGiaoVien });
       setDanhSach(data);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }
+  }, [laGiaoVien]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Load remote news asynchronously.
+    loadData();
+  }, [loadData]);
 
   // Nén ảnh trước khi upload — giảm 3MB → 200KB
   function nenAnh(file, maxWidth = 1200, quality = 0.75) {
@@ -213,12 +214,14 @@ export default function News({ laGiaoVien, tenNguoiDung }) {
             ⏳ Chờ duyệt ({tinChoDuyet.length})
           </button>
         )}
-        <button
-          className={tab === "dang" ? "active" : ""}
-          onClick={() => setTab("dang")}
-        >
-          ✍️ Đăng tin
-        </button>
+        {laGiaoVien && (
+          <button
+            className={tab === "dang" ? "active" : ""}
+            onClick={() => setTab("dang")}
+          >
+            ✍️ Đăng tin
+          </button>
+        )}
       </div>
 
       {thongBao && <div className="msg">{thongBao}</div>}
@@ -348,21 +351,9 @@ export default function News({ laGiaoVien, tenNguoiDung }) {
         </>
       )}
 
-      {tab === "dang" && (
+      {tab === "dang" && laGiaoVien && (
         <div className="news-form">
           <h3>✍️ Đăng bản tin mới</h3>
-          {!laGiaoVien && (
-            <p
-              style={{
-                background: "var(--warning-light)",
-                padding: 10,
-                borderRadius: 8,
-                fontSize: 14,
-              }}
-            >
-              ⚠️ Tin của học sinh sẽ chờ <b>giáo viên duyệt</b>.
-            </p>
-          )}
 
           <div className="news-form-group">
             <label>Tên của bạn</label>

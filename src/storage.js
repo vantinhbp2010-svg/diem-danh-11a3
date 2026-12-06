@@ -19,6 +19,11 @@ import {
   TKB_SANG,
   TKB_CHIEU,
 } from "./thoiKhoaBieu";
+import {
+  DIEM_TRU_CO_PHEP,
+  DIEM_TRU_DI_TRE,
+  DIEM_TRU_VANG_KHONG_PHEP,
+} from "./diemThiDua";
 
 const ATTENDANCE_CACHE_TTL_MS = 5_000;
 const attendanceCache = new Map();
@@ -375,7 +380,7 @@ export async function updateAttendance(studentId, date, buoi, tiet, trangThai, g
   let phutTre = 0;
 
   if (trangThai === "Đi trễ") {
-    diemTru = -3;
+    diemTru = -DIEM_TRU_DI_TRE;
     const dsTiet = buoi === "sang" ? TKB_SANG : TKB_CHIEU;
     const tietInfo = dsTiet.find((t) => t.tiet === tiet);
     if (tietInfo && gioVao) {
@@ -385,9 +390,9 @@ export async function updateAttendance(studentId, date, buoi, tiet, trangThai, g
       if (phutTre < 0) phutTre = 0;
     }
   } else if (trangThai === "Vắng") {
-    diemTru = -10;
+    diemTru = -DIEM_TRU_VANG_KHONG_PHEP;
   } else if (trangThai === "Có phép") {
-    diemTru = -5;
+    diemTru = -DIEM_TRU_CO_PHEP;
   }
 
   await updateAttendanceFields(month, [
@@ -414,7 +419,7 @@ export async function xacNhanKhongVang(studentId, date, buoi, tiet) {
       trangThai: "Có phép",
       gioVao: null,
       phutTre: 0,
-      diemTru: -5,
+      diemTru: -DIEM_TRU_CO_PHEP,
       ghiChu: "GV xác nhận vắng có phép",
     });
     return true;
@@ -483,7 +488,12 @@ export async function tuDongChuyenVang() {
       if (!tietCoHoc("sang", t.tiet)) return;
       vangCanThem.push({
         segments: [today, hs.id, "sang", `tiet${t.tiet}`],
-        value: { trangThai: "Vắng", gioVao: null, phutTre: null, diemTru: -10 },
+        value: {
+          trangThai: "Vắng",
+          gioVao: null,
+          phutTre: null,
+          diemTru: -DIEM_TRU_VANG_KHONG_PHEP,
+        },
       });
     });
 
@@ -491,7 +501,12 @@ export async function tuDongChuyenVang() {
       if (!tietCoHoc("chieu", t.tiet)) return;
       vangCanThem.push({
         segments: [today, hs.id, "chieu", `tiet${t.tiet}`],
-        value: { trangThai: "Vắng", gioVao: null, phutTre: null, diemTru: -10 },
+        value: {
+          trangThai: "Vắng",
+          gioVao: null,
+          phutTre: null,
+          diemTru: -DIEM_TRU_VANG_KHONG_PHEP,
+        },
       });
     });
   });

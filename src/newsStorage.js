@@ -6,6 +6,8 @@ import {
   deleteDoc,
   updateDoc,
   getDocs,
+  query,
+  where,
 } from "firebase/firestore";
 
 const COL = collection(db, "news");
@@ -46,8 +48,15 @@ export async function uploadAnh(file) {
   return data.data.url;
 }
 
-export async function getAllNews() {
-  const snap = await getDocs(COL);
+export async function getAllNews({ includePending = false } = {}) {
+  const newsQuery = includePending
+    ? COL
+    : query(
+        COL,
+        where("daDuyet", "==", true),
+        where("vaiTro", "==", "giaovien")
+      );
+  const snap = await getDocs(newsQuery);
   const list = [];
   snap.forEach((d) => {
     list.push({ id: d.id, ...d.data() });

@@ -19,6 +19,9 @@ import {
   khoangNgayTuan,
   xepLoai,
   DIEM_BAN_DAU,
+  DIEM_TRU_CO_PHEP,
+  DIEM_TRU_DI_TRE,
+  DIEM_TRU_VANG_KHONG_PHEP,
 } from "./diemThiDua";
 import {
   getThiDuaTuan,
@@ -685,16 +688,19 @@ export default function TabThiDua({ isAdmin = false }) {
                 🔻 <b>Trừ tự động (điểm danh):</b> {chiTietHS.diemTru}đ
               </p>
               <p style={{ margin: "4px 0", fontSize: 12, color: "#64748b" }}>
-                • Vắng: {chiTietHS.vang || 0} buổi × 10đ ={" "}
-                {(chiTietHS.vang || 0) * 10}đ
+                • Vắng: {chiTietHS.vang || 0} buổi ×{" "}
+                {DIEM_TRU_VANG_KHONG_PHEP}đ ={" "}
+                {(chiTietHS.vang || 0) * DIEM_TRU_VANG_KHONG_PHEP}đ
               </p>
               <p style={{ margin: "4px 0", fontSize: 12, color: "#64748b" }}>
-                • Có phép: {chiTietHS.coPhep || 0} buổi × 5đ ={" "}
-                {(chiTietHS.coPhep || 0) * 5}đ
+                • Có phép: {chiTietHS.coPhep || 0} buổi ×{" "}
+                {DIEM_TRU_CO_PHEP}đ ={" "}
+                {(chiTietHS.coPhep || 0) * DIEM_TRU_CO_PHEP}đ
               </p>
               <p style={{ margin: "4px 0", fontSize: 12, color: "#64748b" }}>
-                • Đi trễ: {chiTietHS.diTre || 0} tiết × 3đ ={" "}
-                {(chiTietHS.diTre || 0) * 3}đ
+                • Đi trễ: {chiTietHS.diTre || 0} tiết ×{" "}
+                {DIEM_TRU_DI_TRE}đ ={" "}
+                {(chiTietHS.diTre || 0) * DIEM_TRU_DI_TRE}đ
               </p>
             </div>
           </div>

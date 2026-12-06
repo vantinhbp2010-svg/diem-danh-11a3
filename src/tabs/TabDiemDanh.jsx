@@ -4,6 +4,12 @@ import ModalPortal from "../ModalPortal";
 import { layGioPhutHienTai, layThuHienTai } from "../thoiKhoaBieu";
 import AnimatedNumber from "./AnimatedNumber";
 import SkeletonTable from "../components/skeleton/SkeletonTable";
+import { DIEM_TRU_CO_PHEP } from "../diemThiDua";
+
+const nhanCoPhep =
+  DIEM_TRU_CO_PHEP === 0
+    ? "Có phép (không trừ)"
+    : `Có phép (-${DIEM_TRU_CO_PHEP}đ)`;
 
 /* =============================================================
    TAB ĐIỂM DANH
@@ -255,7 +261,7 @@ function TabDiemDanh({
               borderBottom: "4px solid #3b82f6",
             }}
           >
-            📝 Có phép (-5đ) <b><AnimatedNumber value={dem["Có phép"]} /></b>
+            📝 {nhanCoPhep} <b><AnimatedNumber value={dem["Có phép"]} /></b>
           </div>
         )}
       </div>
@@ -290,7 +296,7 @@ function TabDiemDanh({
                 status = `🟡 Đi trễ (${a.phutTre}p)`;
                 cls = "tre";
               } else if (a.trangThai === "Có phép") {
-                status = "📝 Có phép (-5đ)";
+                status = `📝 ${nhanCoPhep}`;
                 cls = "dunggio";
               } else if (a.trangThai === "Vắng") {
                 status = "❌ Vắng";
@@ -345,7 +351,11 @@ function TabDiemDanh({
                         padding: "5px 10px",
                         fontSize: 13,
                       }}
-                      title="Vắng có phép → chỉ trừ 5đ"
+                      title={
+                        DIEM_TRU_CO_PHEP === 0
+                          ? "Vắng có phép → không trừ điểm"
+                          : `Vắng có phép → trừ ${DIEM_TRU_CO_PHEP}đ`
+                      }
                     >
                       📝 Có phép
                     </motion.button>
@@ -429,7 +439,7 @@ function TabDiemDanh({
                     <option value="Đúng giờ">✅ Đúng giờ</option>
                     <option value="Đi trễ">🟡 Đi trễ</option>
                     <option value="Vắng">❌ Vắng</option>
-                    <option value="Có phép">📝 Có phép (không trừ)</option>
+                    <option value="Có phép">📝 {nhanCoPhep}</option>
                   </select>
                 </div>
 

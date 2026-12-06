@@ -1,3 +1,8 @@
+import {
+  DIEM_TRU_CO_PHEP,
+  DIEM_TRU_VANG_KHONG_PHEP,
+} from "./diemThiDua";
+
 export const NOI_QUY = `
 TRƯỜNG THPT BÌNH LONG
 NỘI QUY HỌC SINH NĂM HỌC 2026 - 2027
@@ -143,8 +148,12 @@ MỘT SỐ MỨC TRỪ ĐIỂM NỀ NẾP:
 - Sử dụng điện thoại khi chưa được phép: -30đ/1 HS (xét hạ hạnh kiểm cuối kì)
 - Không đeo phù hiệu, logo trường: -5đ/1 HS
 - Vào học muộn trong tiết: -3đ/1 HS
-- Vắng học có phép: -5đ/1 HS
-- Vắng học không phép: -10đ/1 HS
+- Vắng học có phép: ${
+  DIEM_TRU_CO_PHEP === 0
+    ? "không trừ điểm"
+    : `-${DIEM_TRU_CO_PHEP}đ/1 HS`
+}
+- Vắng học không phép: -${DIEM_TRU_VANG_KHONG_PHEP}đ/1 HS
 - Vắng trong các buổi được triệu tập: -10đ/1 HS
 - Cúp tiết, vắng tiết chào cờ đầu tuần, vắng trong các buổi lễ: -10đ/1 HS
 - Đi dép không đúng quy định: -10đ/1 HS
