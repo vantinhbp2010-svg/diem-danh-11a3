@@ -269,32 +269,35 @@ function TabCameraAI({ students, maLop, onMark }) {
 
       const mediaDevices = navigator.mediaDevices;
       if (!mediaDevices || typeof mediaDevices.getUserMedia !== "function") {
-        setMsg("Trình duyệt không hỗ trợ camera. Vui lòng mở ứng dụng bằng HTTPS.");
+        setMsg(
+          "Không tìm thấy Camera. Vui lòng kiểm tra kết nối hoặc cấp quyền trình duyệt."
+        );
         return;
       }
 
       setMsg("Đang xin quyền camera...");
       let stream;
-      try {
-        stream = await mediaDevices.getUserMedia({
-          video: { facingMode: cameraFacingMode },
-          audio: false,
-        });
-      } catch (error) {
-        console.error("Không thể truy cập camera:", error);
-        if (
-          error?.name === "NotAllowedError" ||
-          error?.name === "PermissionDeniedError" ||
-          error?.name === "SecurityError"
-        ) {
-          setMsg("Vui lòng cấp quyền Camera trong Cài đặt trình duyệt");
-        } else if (error?.name === "NotFoundError") {
-          setMsg("Không tìm thấy camera trên thiết bị.");
-        } else if (error?.name === "NotReadableError") {
-          setMsg("Camera đang được ứng dụng khác sử dụng. Hãy đóng ứng dụng đó rồi thử lại.");
-        } else {
-          setMsg("Không mở được camera: " + (error?.message || "Lỗi không xác định"));
+      let cameraError;
+      const videoOptions =
+        cameraFacingMode === "user"
+          ? [{ facingMode: "user" }, { facingMode: { ideal: "environment" } }, true]
+          : [{ facingMode: { ideal: "environment" } }, { facingMode: "user" }, true];
+
+      for (const video of videoOptions) {
+        try {
+          stream = await mediaDevices.getUserMedia({ video, audio: false });
+          break;
+        } catch (error) {
+          cameraError = error;
+          console.warn("Không mở được camera với cấu hình:", video, error);
         }
+      }
+
+      if (!stream) {
+        console.error("Không thể truy cập camera sau các lần thử:", cameraError);
+        setMsg(
+          "Không tìm thấy Camera. Vui lòng kiểm tra kết nối hoặc cấp quyền trình duyệt."
+        );
         return;
       }
 
@@ -615,7 +618,7 @@ function TabCameraAI({ students, maLop, onMark }) {
 
       {!running ? (
         <motion.button
-          onClick={start}
+          onClick={() => start()}
           whileTap={{ scale: 0.97 }}
           className="camera-action camera-action--start"
         >
