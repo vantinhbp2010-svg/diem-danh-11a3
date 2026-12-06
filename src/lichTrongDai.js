@@ -19,7 +19,6 @@ export const LICH_TRONG_DAI = [
   { ngay: "20-10", ten: "Ngày Phụ nữ Việt Nam", icon: "🌷", loai: "le" },
   { ngay: "20-11", ten: "Ngày Nhà giáo Việt Nam", icon: "👨‍🏫", loai: "le" },
   { ngay: "22-12", ten: "Ngày thành lập Quân đội Nhân dân Việt Nam", icon: "🎖️", loai: "le" },
-  { ngay: "25-12", ten: "Giáng sinh", icon: "🎄", loai: "le" },
 ];
 
 const TIME_ZONE = 7;
