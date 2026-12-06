@@ -62,6 +62,12 @@ function chuanBiDoc(tkb) {
       chieu: objectSangMang(tkb[thu].chieu || {}, 4),
     };
   });
+  if (!ketQua.chuNhat) {
+    ketQua.chuNhat = {
+      sang: [false, false, false, false, false],
+      chieu: [false, false, false, false],
+    };
+  }
   return ketQua;
 }
 

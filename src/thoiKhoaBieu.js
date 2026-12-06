@@ -29,6 +29,7 @@ export const TEN_THU = {
   thu5: "Thứ 5",
   thu6: "Thứ 6",
   thu7: "Thứ 7",
+  chuNhat: "Chủ nhật",
 };
 
 // Alias để tương thích code cũ
@@ -82,6 +83,10 @@ export function tkbDayDu() {
     thu5: tkbMacDinh(),
     thu6: tkbMacDinh(),
     thu7: tkbMacDinh(),
+    chuNhat: {
+      sang: [false, false, false, false, false],
+      chieu: [false, false, false, false],
+    },
   };
 }
 
@@ -95,12 +100,19 @@ export function gioHienTai() {
 }
 
 /**
- * Lấy key thứ hiện tại: "thu2" → "thu7", Chủ nhật → null
+ * Lấy key thứ hiện tại: "thu2" → "thu7", Chủ nhật → "chuNhat"
  */
 export function layThuHienTai(date = new Date()) {
   const day = DINH_DANG_THU_VN.format(date);
-  const dayNumber = { Mon: 2, Tue: 3, Wed: 4, Thu: 5, Fri: 6, Sat: 7 }[day];
-  return dayNumber ? `thu${dayNumber}` : null;
+  return {
+    Sun: "chuNhat",
+    Mon: "thu2",
+    Tue: "thu3",
+    Wed: "thu4",
+    Thu: "thu5",
+    Fri: "thu6",
+    Sat: "thu7",
+  }[day] || null;
 }
 
 /**

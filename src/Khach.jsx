@@ -238,13 +238,14 @@ function TabBangKhach({ students, attendance, today, buoi, loading }) {
     );
   }
 
-  const dem = { "Đúng giờ": 0, "Đi trễ": 0, "Vắng": 0 };
+  const dem = { "Đúng giờ": 0, "Đi trễ": 0, "Có phép": 0, "Vắng": 0 };
   students.forEach((s) => {
-    const a = (attendance[s.id] || {})[buoi];
+    const a = getAttendanceForSession(attendance[s.id], buoi);
     if (!a) {
       dem["Vắng"]++;
     } else {
-      dem[a.status] = (dem[a.status] || 0) + 1;
+      const status = a.trangThai || a.status;
+      if (Object.prototype.hasOwnProperty.call(dem, status)) dem[status]++;
     }
   });
 
@@ -266,6 +267,18 @@ function TabBangKhach({ students, attendance, today, buoi, loading }) {
         <div className="card tre">
           🟡 Đi trễ <b>{dem["Đi trễ"]}</b>
         </div>
+        {dem["Có phép"] > 0 && (
+          <div
+            className="card"
+            style={{
+              background: "linear-gradient(135deg, #dbeafe, #bfdbfe)",
+              color: "#1e40af",
+              borderBottom: "4px solid #3b82f6",
+            }}
+          >
+            📝 Có phép <b>{dem["Có phép"]}</b>
+          </div>
+        )}
         <div className="card vang">
           ❌ Vắng <b>{dem["Vắng"]}</b>
         </div>
@@ -283,16 +296,23 @@ function TabBangKhach({ students, attendance, today, buoi, loading }) {
           </thead>
           <tbody>
             {students.map((s, i) => {
-              const a = (attendance[s.id] || {})[buoi];
+              const a = getAttendanceForSession(attendance[s.id], buoi);
+              const statusValue = a?.trangThai || a?.status;
               let status = "❌ Vắng";
               let cls = "vang";
               if (a) {
-                if (a.status === "Đúng giờ") {
+                if (statusValue === "Đúng giờ") {
                   status = "✅ Đúng giờ";
                   cls = "dunggio";
-                } else if (a.status === "Đi trễ") {
+                } else if (statusValue === "Đi trễ") {
                   status = "🟡 Đi trễ";
                   cls = "tre";
+                } else if (statusValue === "Có phép") {
+                  status = "📝 Có phép";
+                  cls = "dunggio";
+                } else if (statusValue === "Vắng") {
+                  status = "❌ Vắng";
+                  cls = "vang";
                 }
               }
               return (
@@ -300,7 +320,7 @@ function TabBangKhach({ students, attendance, today, buoi, loading }) {
                   <td>{i + 1}</td>
                   <td>{s.name}</td>
                   <td>{status}</td>
-                  <td>{a ? a.time : "—"}</td>
+                  <td>{a ? a.gioVao || a.time || "—" : "—"}</td>
                 </tr>
               );
             })}
@@ -309,4 +329,16 @@ function TabBangKhach({ students, attendance, today, buoi, loading }) {
       </div>
     </>
   );
+}
+
+function getAttendanceForSession(studentAttendance, buoi) {
+  const session = studentAttendance?.[buoi];
+  if (!session) return null;
+  if (session.trangThai || session.status) return session;
+
+  const lessonRecords = Object.entries(session)
+    .filter(([key, record]) => /^tiet\d+$/.test(key) && record && typeof record === "object")
+    .sort(([keyA], [keyB]) => Number(keyA.slice(4)) - Number(keyB.slice(4)));
+
+  return lessonRecords[0]?.[1] || null;
 }

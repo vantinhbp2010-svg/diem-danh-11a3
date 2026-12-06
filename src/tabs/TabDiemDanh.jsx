@@ -74,7 +74,10 @@ function TabDiemDanh({
     if (!tkbThu) return false;
     const mangTiet = buoiHienTai === "sang" ? tkbThu.sang : tkbThu.chieu;
     const index = buoiHienTai === "sang" ? tiet - 1 : tiet - 2;
-    return mangTiet && mangTiet[index] === true;
+    const coHoc = Array.isArray(mangTiet)
+      ? mangTiet[index]
+      : mangTiet?.[`t${index}`];
+    return coHoc === true;
   }
 
   const coTiet = tietCoHoc();
@@ -83,8 +86,9 @@ function TabDiemDanh({
     const counts = { "Đúng giờ": 0, "Đi trễ": 0, "Vắng": 0, "Có phép": 0 };
     students.forEach((s) => {
       const a = (attendance[s.id] || {})[buoiHienTai]?.[`tiet${tiet}`];
+      if (!coTiet) return;
       if (!a) {
-        if (coTiet) counts["Vắng"]++;
+        counts["Vắng"]++;
       } else {
         counts[a.trangThai] = (counts[a.trangThai] || 0) + 1;
       }
@@ -283,8 +287,9 @@ function TabDiemDanh({
           </thead>
           <tbody>
           {students.map((s, i) => {
-            const a = (attendance[s.id] || {})[buoiHienTai]?.[`tiet${tiet}`];
-            let status = coTiet ? "❌ Vắng" : "📭 Tiết trống";
+            const storedAttendance = (attendance[s.id] || {})[buoiHienTai]?.[`tiet${tiet}`];
+            const a = coTiet ? storedAttendance : null;
+            let status = coTiet ? "❌ Vắng" : "📭 Trống";
             let cls = coTiet ? "vang" : "";
             let laVang = !a && coTiet;
 
@@ -330,18 +335,17 @@ function TabDiemDanh({
                 </td>
                 <td>{a ? a.gioVao || "—" : "—"}</td>
                 <td>
-                  {!a && coTiet && (
+                  {!coTiet ? (
+                    <span style={{ color: "#94a3b8", fontSize: 13 }}>—</span>
+                  ) : !a ? (
                     <motion.button
                       onClick={() => onMark(s.id, buoiHienTai, tiet)}
                       whileTap={{ scale: 0.97 }}
                     >
                       Điểm danh
                     </motion.button>
-                  )}
-                  {!a && !coTiet && (
-                    <span style={{ color: "#94a3b8", fontSize: 13 }}>—</span>
-                  )}
-                  {laVang && onXacNhan && (
+                  ) : null}
+                  {coTiet && laVang && onXacNhan && (
                     <motion.button
                       onClick={() => onXacNhan(s.id, buoiHienTai, tiet)}
                       whileTap={{ scale: 0.97 }}
@@ -360,7 +364,7 @@ function TabDiemDanh({
                       📝 Có phép
                     </motion.button>
                   )}
-                  {a && (
+                  {coTiet && a && (
                     <motion.button
                       onClick={() => onXoa(s.id, buoiHienTai, tiet)}
                       whileTap={{ scale: 0.97 }}
@@ -374,30 +378,34 @@ function TabDiemDanh({
                       🗑️
                     </motion.button>
                   )}
-                  <motion.button
-                    onClick={() => moSuaModal(s.id)}
-                    whileTap={{ scale: 0.97 }}
-                    style={{
-                      background: "#3b82f6",
-                      marginLeft: 4,
-                      padding: "5px 10px",
-                      fontSize: 13,
-                    }}
-                  >
-                    ✏️ Sửa
-                  </motion.button>
-                  <motion.button
-                    onClick={() => onXoaTatCa(s.id)}
-                    whileTap={{ scale: 0.97 }}
-                    style={{
-                      background: "#dc2626",
-                      marginLeft: 4,
-                      padding: "5px 10px",
-                      fontSize: 13,
-                    }}
-                  >
-                    ❌
-                  </motion.button>
+                  {coTiet && (
+                    <>
+                      <motion.button
+                        onClick={() => moSuaModal(s.id)}
+                        whileTap={{ scale: 0.97 }}
+                        style={{
+                          background: "#3b82f6",
+                          marginLeft: 4,
+                          padding: "5px 10px",
+                          fontSize: 13,
+                        }}
+                      >
+                        ✏️ Sửa
+                      </motion.button>
+                      <motion.button
+                        onClick={() => onXoaTatCa(s.id)}
+                        whileTap={{ scale: 0.97 }}
+                        style={{
+                          background: "#dc2626",
+                          marginLeft: 4,
+                          padding: "5px 10px",
+                          fontSize: 13,
+                        }}
+                      >
+                        ❌
+                      </motion.button>
+                    </>
+                  )}
                 </td>
               </motion.tr>
             );
