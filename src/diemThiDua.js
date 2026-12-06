@@ -2,6 +2,14 @@
 // Sửa tại đây nếu năm sau khai giảng ngày khác
 const NGAY_KHAI_GIANG = new Date("2026-09-05");
 
+function layNgayBatDauTuanHoc() {
+  const start = new Date(NGAY_KHAI_GIANG);
+  start.setHours(0, 0, 0, 0);
+  const ngayDenThuHai = (8 - start.getDay()) % 7;
+  start.setDate(start.getDate() + ngayDenThuHai);
+  return start;
+}
+
 export const DIEM_TRU_VANG_KHONG_PHEP = 5;
 export const DIEM_TRU_CO_PHEP = 0;
 export const DIEM_TRU_DI_TRE = 3;
@@ -60,25 +68,23 @@ export function xepLoai(diem) {
 
 // ============ TÍNH TUẦN HỌC ============
 /**
- * Tính tuần học kể từ ngày khai giảng
+ * Tính tuần học theo chu kỳ thứ Hai–Chủ nhật, bắt đầu từ thứ Hai sau ngày khai giảng
  * Trả về mã tuần dạng "2026-T01", "2026-T02", ...
  */
 export function layTuanHoc(date = new Date()) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
 
-  const kg = new Date(NGAY_KHAI_GIANG);
-  kg.setHours(0, 0, 0, 0);
+  const batDauTuanDau = layNgayBatDauTuanHoc();
 
-  // Nếu ngày trước khai giảng → tuần 0
-  if (d < kg) {
+  // Nếu ngày trước tuần học đầu tiên → tuần 0
+  if (d < batDauTuanDau) {
     return `${d.getFullYear()}-T00`;
   }
 
-  // Số ngày kể từ khai giảng
-  const soNgay = Math.floor((d - kg) / (1000 * 60 * 60 * 24));
+  const soNgay = Math.floor((d - batDauTuanDau) / (1000 * 60 * 60 * 24));
 
-  // Số tuần (tuần 1 = 7 ngày đầu tiên)
+  // Mỗi tuần học tính từ thứ Hai đến Chủ nhật.
   const tuan = Math.floor(soNgay / 7) + 1;
 
   return `${d.getFullYear()}-T${String(tuan).padStart(2, "0")}`;
@@ -112,8 +118,7 @@ export function khoangNgayTuanHoc(tuanCode) {
 
   if (tuan === 0) return "Trước khai giảng";
 
-  const kg = new Date(NGAY_KHAI_GIANG);
-  const start = new Date(kg);
+  const start = layNgayBatDauTuanHoc();
   start.setDate(start.getDate() + (tuan - 1) * 7);
 
   const end = new Date(start);
@@ -137,8 +142,7 @@ export function layKhoangNgayTuanHoc(tuanCode) {
 
   if (tuan === 0) return { start: null, end: null };
 
-  const kg = new Date(NGAY_KHAI_GIANG);
-  const start = new Date(kg);
+  const start = layNgayBatDauTuanHoc();
   start.setDate(start.getDate() + (tuan - 1) * 7);
 
   const end = new Date(start);
