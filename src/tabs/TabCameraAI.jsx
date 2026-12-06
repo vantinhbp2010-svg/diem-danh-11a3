@@ -47,6 +47,8 @@ function ThongBaoCamera({ thongBao }) {
    ============================================================= */
 function TabCameraAI({ students, maLop, onMark }) {
   const [running, setRunning] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [facingMode, setFacingMode] = useState("environment");
   const [msg, setMsg] = useState("");
   const [thongBaoCamera, setThongBaoCamera] = useState(null);
   const [lastLog, setLastLog] = useState([]);
@@ -240,9 +242,10 @@ function TabCameraAI({ students, maLop, onMark }) {
     return faceapi;
   }
 
-  async function start() {
+  async function start(cameraFacingMode = facingMode) {
     if (startingRef.current || streamRef.current) return;
     startingRef.current = true;
+    setCameraStarting(true);
 
     try {
       if (isSoundEnabled()) {
@@ -274,7 +277,7 @@ function TabCameraAI({ students, maLop, onMark }) {
       let stream;
       try {
         stream = await mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
+          video: { facingMode: cameraFacingMode },
           audio: false,
         });
       } catch (error) {
@@ -352,6 +355,7 @@ function TabCameraAI({ students, maLop, onMark }) {
       }
     } finally {
       startingRef.current = false;
+      setCameraStarting(false);
     }
   }
 
@@ -488,13 +492,31 @@ function TabCameraAI({ students, maLop, onMark }) {
   }
 
   async function stop() {
-    if (faceIntervalRef.current) clearInterval(faceIntervalRef.current);
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
+    if (faceIntervalRef.current) {
+      clearInterval(faceIntervalRef.current);
+      faceIntervalRef.current = null;
     }
+    const stream = streamRef.current;
+    streamRef.current = null;
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+    if (videoRef.current?.srcObject === stream) videoRef.current.srcObject = null;
     setRunning(false);
     setMsg("");
+  }
+
+  async function toggleCamera() {
+    if (startingRef.current) return;
+
+    const nextFacingMode =
+      facingMode === "environment" ? "user" : "environment";
+    if (running || streamRef.current) {
+      await stop();
+      setFacingMode(nextFacingMode);
+      await start(nextFacingMode);
+      return;
+    }
+
+    setFacingMode(nextFacingMode);
   }
 
   useEffect(() => {
@@ -575,6 +597,21 @@ function TabCameraAI({ students, maLop, onMark }) {
           {running ? "Đang quét" : "Camera đang tắt"}
         </span>
       </div>
+
+      <motion.button
+        type="button"
+        onClick={toggleCamera}
+        disabled={cameraStarting}
+        whileTap={{ scale: 0.97 }}
+        className="camera-action"
+        style={{ margin: "12px 0", background: "#475569" }}
+        aria-label={`Chuyển sang camera ${
+          facingMode === "environment" ? "trước" : "sau"
+        }`}
+      >
+        <span aria-hidden="true">🔄</span>
+        Camera {facingMode === "environment" ? "sau" : "trước"}
+      </motion.button>
 
       {!running ? (
         <motion.button
