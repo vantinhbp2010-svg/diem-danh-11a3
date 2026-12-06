@@ -1,12 +1,13 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useStudents } from "./StudentsContext";
 import ModalPortal from "./ModalPortal";
 import { saveDSLop, xoaLop } from "./lopStorage";
 import { confirmToast } from "./utils/toast";
 import { SkeletonLoading } from "./UxComponents";
+import ImportHocSinh from "./components/ImportHocSinh";
 import "./App.css";
 
-export default function QuanLyLop() {
+export default function QuanLyLop({ isAdmin = false }) {
   const {
     students,
     reload,
@@ -19,7 +20,6 @@ export default function QuanLyLop() {
   const [msg, setMsg] = useState("");
   const [tenLopMoi, setTenLopMoi] = useState("");
   const [dangXuLy, setDangXuLy] = useState(false);
-  const fileRef = useRef(null);
 
   const [showThem, setShowThem] = useState(false);
   const [tenHSMoi, setTenHSMoi] = useState("");
@@ -38,81 +38,6 @@ export default function QuanLyLop() {
       })
       .reduce((a, b) => Math.max(a, b), 0);
     return `${prefix}${String(soLonNhat + 1).padStart(3, "0")}`;
-  }
-
-  async function handleUploadExcel(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const lopCode = (tenLopMoi.trim() || maLop || "").trim();
-    if (!lopCode) {
-      setMsg("❌ Chưa nhập mã lớp — nhập mã lớp trước khi import!");
-      if (fileRef.current) fileRef.current.value = "";
-      return;
-    }
-
-    setMsg("⏳ Đang đọc file...");
-    setDangXuLy(true);
-
-    try {
-      const XLSX = await import("xlsx");
-      const data = await file.arrayBuffer();
-      const wb = XLSX.read(data);
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
-
-      if (rows.length < 1) {
-        setMsg("❌ File không có dữ liệu");
-        setDangXuLy(false);
-        return;
-      }
-
-      let body = rows;
-      const dongDau = String(rows[0]?.[0] || "").toLowerCase();
-      if (
-        dongDau.includes("tên") ||
-        dongDau.includes("ten") ||
-        dongDau.includes("name") ||
-        dongDau.includes("họ") ||
-        dongDau.includes("ho")
-      ) {
-        body = rows.slice(1);
-      }
-
-      const danhSach = [];
-      let stt = 1;
-
-      body.forEach((row) => {
-        const ten = String(row[0] || "").trim();
-        if (!ten) return;
-
-        danhSach.push({
-          id: `${lopCode}-${String(stt).padStart(3, "0")}`,
-          name: ten,
-          class: lopCode,
-        });
-        stt++;
-      });
-
-      if (danhSach.length === 0) {
-        setMsg("❌ Không đọc được học sinh nào");
-        setDangXuLy(false);
-        return;
-      }
-
-      setMsg(`⏳ Đang lưu ${danhSach.length} HS vào lớp ${lopCode}...`);
-      await saveDSLop(lopCode, danhSach);
-      await reload();
-
-      setMsg(`✅ Đã lưu ${danhSach.length} HS vào lớp ${lopCode}`);
-      setTenLopMoi("");
-      if (fileRef.current) fileRef.current.value = "";
-      setTimeout(() => setMsg(""), 5000);
-    } catch (err) {
-      setMsg("❌ Lỗi import: " + err.message);
-    } finally {
-      setDangXuLy(false);
-    }
   }
 
   async function handleThemHS() {
@@ -224,18 +149,12 @@ export default function QuanLyLop() {
     }
   }
 
-  async function handleXuatMau() {
-    const XLSX = await import("xlsx");
-    const data = [
-      ["Họ tên"],
-      ["Nguyễn Văn An"],
-      ["Trần Thị Bình"],
-      ["Lê Văn Cường"],
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Mau");
-    XLSX.writeFile(wb, "mau_danh_sach_lop.xlsx");
+  async function handleImported(importedClass, count) {
+    await reload();
+    await chonLop(importedClass);
+    setTenLopMoi("");
+    setMsg(`✅ Đã import ${count} học sinh vào lớp ${importedClass}`);
+    setTimeout(() => setMsg(""), 5000);
   }
 
   const dsLopKeys = Object.keys(danhSachLop);
@@ -512,79 +431,48 @@ export default function QuanLyLop() {
         </div>
       )}
 
-      <div
-        style={{
-          padding: 20,
-          background: "#f8fafc",
-          borderRadius: 14,
-          marginTop: 20,
-        }}
-      >
-        <h4>📥 Tạo lớp mới từ Excel</h4>
-        <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-          File Excel chỉ cần <b>1 cột duy nhất</b>: cột A = Họ tên học sinh.
-          <br />
-          Mã HS sẽ có dạng <code>11A3-001</code>, <code>11A3-002</code>, ...
-        </p>
-
-        <div
-          style={{
-            marginTop: 15,
-            marginBottom: 15,
-            display: "flex",
-            gap: 10,
-            alignItems: "center",
-            flexWrap: "wrap",
-          }}
-        >
-          <label style={{ fontWeight: 600, fontSize: 14 }}>Mã lớp:</label>
-          <input
-            type="text"
-            value={tenLopMoi}
-            onChange={(e) => setTenLopMoi(e.target.value)}
-            placeholder="VD: 11A1, 12A5..."
+      {isAdmin && (
+        <div style={{ marginTop: 20 }}>
+          <div
             style={{
-              padding: "10px 14px",
-              fontSize: 15,
-              borderRadius: 8,
-              border: "2px solid #e5e7eb",
-              width: 200,
-              color: "#1f2937",
-              background: "white",
-            }}
-          />
-        </div>
-
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 15 }}>
-          <button onClick={handleXuatMau} style={{ background: "#3b82f6" }}>
-            📄 Tải file mẫu
-          </button>
-          <label
-            style={{
-              display: "inline-block",
-              padding: "8px 16px",
-              background: dangXuLy
-                ? "#94a3b8"
-                : "linear-gradient(135deg, #667eea, #764ba2)",
-              color: "white",
-              borderRadius: 8,
-              cursor: dangXuLy ? "not-allowed" : "pointer",
-              fontSize: 14,
-              fontWeight: 600,
+              display: "flex",
+              gap: 10,
+              alignItems: "center",
+              flexWrap: "wrap",
+              marginBottom: 12,
             }}
           >
-            {dangXuLy ? "⏳ Đang xử lý..." : "📤 Chọn file Excel"}
+            <label htmlFor="import-class-code" style={{ fontWeight: 600, fontSize: 14 }}>
+              Mã lớp:
+            </label>
             <input
-              ref={fileRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={handleUploadExcel}
-              style={{ display: "none" }}
-              disabled={dangXuLy}
+              id="import-class-code"
+              type="text"
+              value={tenLopMoi}
+              onChange={(event) => setTenLopMoi(event.target.value)}
+              placeholder={maLop ? `Để trống dùng lớp ${maLop}` : "VD: 11A3"}
+              style={{
+                padding: "10px 14px",
+                fontSize: 15,
+                borderRadius: 8,
+                border: "2px solid #e5e7eb",
+                width: 220,
+                color: "#1f2937",
+                background: "white",
+              }}
             />
-          </label>
+          </div>
+          <ImportHocSinh
+            isAdmin={isAdmin}
+            lopCode={tenLopMoi.trim() || maLop}
+            existingStudentCount={
+              danhSachLop[tenLopMoi.trim() || maLop]?.soHS ||
+              ((tenLopMoi.trim() || maLop) === maLop ? students.length : 0)
+            }
+            onImported={handleImported}
+          />
         </div>
-      </div>
+      )}
 
       {maLop && (
         <div

@@ -913,7 +913,7 @@ export default function App() {
                     transition={{ duration: 0.2 }}
                   >
                     <Suspense fallback={<SkeletonTable rows={8} cols={5} />}>
-                      <QuanLyLop />
+                      <QuanLyLop isAdmin={isAdmin} />
                     </Suspense>
                   </motion.div>
                 )}
@@ -1327,7 +1327,7 @@ export default function App() {
                   transition={{ type: "spring", stiffness: 300, damping: 30 }}
                 >
                   <Suspense fallback={<SkeletonLoading />}>
-                    <QuanLyLop />
+                    <QuanLyLop isAdmin={isAdmin} />
                   </Suspense>
                 </motion.div>
               )}
