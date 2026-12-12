@@ -73,6 +73,8 @@ function mergeQueuedAttendance(attendanceForDate, date) {
 
 const News = lazy(() => import("./News"));
 const TabThiDua = lazy(() => import("./TabThiDua"));
+const TabXepHangLop = lazy(() => import("./TabXepHangLop"));
+const TabBaoCaoToanTruong = lazy(() => import("./TabBaoCaoToanTruong"));
 const QuanLyLop = lazy(() => import("./QuanLyLop"));
 const TabThoiKhoaBieu = lazy(() => import("./TabThoiKhoaBieu"));
 const TabQuanLyTaiKhoan = lazy(() => import("./TabQuanLyTaiKhoan"));
@@ -866,6 +868,22 @@ export default function App() {
           >
             🎯 Thi đua
           </button>
+          {(isAdmin || isTeacher) && (
+            <button
+              className={nhom === "xephanglop" ? "active" : ""}
+              onClick={() => setNhom("xephanglop")}
+            >
+              🏆 Xếp hạng lớp
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              className={nhom === "baocaotoantruong" ? "active" : ""}
+              onClick={() => setNhom("baocaotoantruong")}
+            >
+              📊 Báo cáo toàn trường
+            </button>
+          )}
           <button
             className={nhom === "caidat" ? "active" : ""}
             onClick={() => setNhom("caidat")}
@@ -1000,6 +1018,32 @@ export default function App() {
               </Suspense>
             </motion.div>
           )}
+          {nhom === "xephanglop" && (isAdmin || isTeacher) && (
+            <motion.div
+              key="xephanglop"
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -24 }}
+              transition={{ duration: 0.22 }}
+            >
+              <Suspense fallback={<SkeletonTable rows={6} cols={4} />}>
+                <TabXepHangLop />
+              </Suspense>
+            </motion.div>
+          )}
+          {nhom === "baocaotoantruong" && isAdmin && (
+            <motion.div
+              key="baocaotoantruong"
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -24 }}
+              transition={{ duration: 0.22 }}
+            >
+              <Suspense fallback={<SkeletonTable rows={6} cols={5} />}>
+                <TabBaoCaoToanTruong />
+              </Suspense>
+            </motion.div>
+          )}
           {nhom === "caidat" && (
             <motion.div
               key="caidat"
@@ -1126,6 +1170,22 @@ export default function App() {
         >
           🎯 Thi đua
         </button>
+        {(isAdmin || isTeacher) && (
+          <button
+            className={nhom === "xephanglop" ? "active" : ""}
+            onClick={() => setNhom("xephanglop")}
+          >
+            🏆 Xếp hạng lớp
+          </button>
+        )}
+        {isAdmin && (
+          <button
+            className={nhom === "baocaotoantruong" ? "active" : ""}
+            onClick={() => setNhom("baocaotoantruong")}
+          >
+            📊 Báo cáo toàn trường
+          </button>
+        )}
         <button
           className={nhom === "caidat" ? "active" : ""}
           onClick={() => setNhom("caidat")}
@@ -1425,6 +1485,32 @@ export default function App() {
               }
             >
               <TabThiDua isAdmin={isAdmin} />
+            </Suspense>
+          </motion.div>
+        )}
+        {nhom === "xephanglop" && (isAdmin || isTeacher) && (
+          <motion.div
+            key="xephanglop"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ duration: 0.22 }}
+          >
+            <Suspense fallback={<SkeletonTable rows={6} cols={4} />}>
+              <TabXepHangLop />
+            </Suspense>
+          </motion.div>
+        )}
+        {nhom === "baocaotoantruong" && isAdmin && (
+          <motion.div
+            key="baocaotoantruong"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ duration: 0.22 }}
+          >
+            <Suspense fallback={<SkeletonTable rows={6} cols={5} />}>
+              <TabBaoCaoToanTruong />
             </Suspense>
           </motion.div>
         )}

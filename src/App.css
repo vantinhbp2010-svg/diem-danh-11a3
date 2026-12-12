@@ -3455,6 +3455,67 @@ textarea:focus-visible {
   text-align: center;
 }
 
+.bao-cao-toan-truong__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 16px 0 20px;
+}
+
+.bao-cao-toan-truong__filters label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.bao-cao-toan-truong__filters input,
+.bao-cao-toan-truong__filters select {
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.bao-cao-toan-truong__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+}
+
+.bao-cao-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-top: 4px solid;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.bao-cao-card--vang {
+  border-top-color: var(--danger);
+}
+
+.bao-cao-card--tre {
+  border-top-color: var(--warning);
+}
+
+.bao-cao-card h3 {
+  margin: 0;
+}
+
+.bao-cao-card--vang h3 {
+  color: var(--danger);
+}
+
+.bao-cao-card--tre h3 {
+  color: var(--warning);
+}
+
 .error-text {
   color: var(--danger);
   font-weight: 700;
