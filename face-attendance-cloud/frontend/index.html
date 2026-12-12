@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1220" />
+    <title>Điểm danh nhận diện khuôn mặt</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="./config.js"></script>
+    <script src="./script.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Điểm danh AI trang chủ">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>
+            <strong>Điểm danh AI</strong>
+            <small>Nhận diện khuôn mặt</small>
+          </span>
+        </a>
+        <div class="account-area">
+          <span id="account-label" class="account-label">Chưa đăng nhập</span>
+          <button id="logout-button" class="button button-quiet" type="button" hidden>
+            Đăng xuất
+          </button>
+        </div>
+      </header>
+
+      <section id="login-view" class="login-layout">
+        <div class="login-card">
+          <span class="eyebrow">KHU VỰC NHÂN VIÊN</span>
+          <h1>Đăng nhập hệ thống</h1>
+          <p>Chỉ tài khoản đã được cấp quyền nhân viên mới sử dụng được hệ thống.</p>
+          <form id="login-form" class="form-stack">
+            <label>
+              Email
+              <input id="login-email" type="email" autocomplete="username" required />
+            </label>
+            <label>
+              Mật khẩu
+              <input id="login-password" type="password" autocomplete="current-password" required />
+            </label>
+            <button class="button button-primary" type="submit">Đăng nhập</button>
+          </form>
+          <p id="login-message" class="inline-message" role="status"></p>
+        </div>
+        <aside class="login-aside">
+          <span class="aside-icon" aria-hidden="true">◎</span>
+          <h2>Điểm danh nhanh, dữ liệu có kiểm soát</h2>
+          <p>Ảnh camera chỉ được gửi đến API trong lúc quét. Quyền truy cập được xác minh ở backend.</p>
+        </aside>
+      </section>
+
+      <section id="workspace" class="workspace" hidden>
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">BẢNG ĐIỀU KHIỂN</span>
+            <h1>Điểm danh nhận diện khuôn mặt</h1>
+            <p>Chọn chức năng bên dưới để bắt đầu.</p>
+          </div>
+          <div id="service-status" class="service-status">
+            <span class="status-dot"></span>
+            <span>Đang kiểm tra API</span>
+          </div>
+        </div>
+
+        <nav class="tabs" role="tablist" aria-label="Chức năng điểm danh">
+          <button class="tab-button is-active" id="tab-scan" role="tab" aria-selected="true" aria-controls="panel-scan" data-panel="scan">
+            <span aria-hidden="true">◉</span> Quét điểm danh
+          </button>
+          <button class="tab-button" id="tab-register" role="tab" aria-selected="false" aria-controls="panel-register" data-panel="register">
+            <span aria-hidden="true">＋</span> Đăng ký khuôn mặt
+          </button>
+          <button class="tab-button" id="tab-history" role="tab" aria-selected="false" aria-controls="panel-history" data-panel="history">
+            <span aria-hidden="true">◷</span> Lịch sử
+          </button>
+        </nav>
+
+        <section id="panel-scan" class="tab-panel is-visible" role="tabpanel" aria-labelledby="tab-scan" data-content="scan">
+          <div class="scan-grid">
+            <article class="card camera-card">
+              <div class="card-heading">
+                <div>
+                  <span class="eyebrow">NHẬN DIỆN TRỰC TIẾP</span>
+                  <h2>Camera</h2>
+                </div>
+                <span id="camera-indicator" class="pill pill-muted">Đang tắt</span>
+              </div>
+              <div class="camera-stage">
+                <video id="camera-video" autoplay muted playsinline></video>
+                <canvas id="overlay-canvas" aria-label="Khung nhận diện khuôn mặt"></canvas>
+                <canvas id="capture-canvas" width="480" height="360" hidden></canvas>
+                <div id="camera-placeholder" class="camera-placeholder">
+                  <span aria-hidden="true">▣</span>
+                  <strong>Camera chưa bật</strong>
+                  <small>Cho phép truy cập camera để bắt đầu quét.</small>
+                </div>
+              </div>
+              <div class="camera-controls">
+                <label class="device-picker">
+                  <span>Thiết bị</span>
+                  <select id="camera-select" aria-label="Chọn webcam"></select>
+                </label>
+                <div class="button-row">
+                  <button id="switch-camera" class="button button-secondary" type="button">Đổi cam trước/sau</button>
+                  <button id="start-camera" class="button button-primary" type="button">Bật camera</button>
+                  <button id="stop-camera" class="button button-danger" type="button" hidden>Tắt camera</button>
+                </div>
+              </div>
+              <p id="scan-message" class="inline-message" role="status"></p>
+            </article>
+            <aside class="card scan-summary">
+              <span class="eyebrow">TRẠNG THÁI QUÉT</span>
+              <h2>Trong phiên này</h2>
+              <div class="metric">
+                <strong id="recognized-count">0</strong>
+                <span>khuôn mặt khớp trong khung gần nhất</span>
+              </div>
+              <div id="recognition-list" class="recognition-list">
+                <p class="empty-state">Kết quả nhận diện sẽ hiển thị tại đây.</p>
+              </div>
+              <p class="privacy-note">Hệ thống chỉ lưu vector khuôn mặt đã đăng ký và sự kiện điểm danh; không lưu ảnh camera quét.</p>
+            </aside>
+          </div>
+        </section>
+
+        <section id="panel-register" class="tab-panel" role="tabpanel" aria-labelledby="tab-register" data-content="register" hidden>
+          <div class="register-layout">
+            <article class="card register-card">
+              <span class="eyebrow">QUẢN LÝ DANH TÍNH</span>
+              <h2>Đăng ký khuôn mặt mới</h2>
+              <p>Ảnh cần rõ mặt và chỉ có một người. Chức năng này yêu cầu quyền Admin.</p>
+              <form id="register-form" class="form-stack">
+                <label>
+                  Mã người dùng / Mã học sinh
+                  <input id="register-user-id" name="user_id" maxlength="128" required />
+                </label>
+                <label>
+                  Họ tên
+                  <input id="register-name" name="name" maxlength="200" required />
+                </label>
+                <label>
+                  Ảnh chân dung (JPEG, PNG hoặc WebP)
+                  <input id="register-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required />
+                </label>
+                <button id="register-submit" class="button button-primary" type="submit">Đăng ký khuôn mặt</button>
+              </form>
+              <p id="register-message" class="inline-message" role="status"></p>
+            </article>
+            <aside class="card guidance-card">
+              <span class="guidance-number">01</span>
+              <h3>Ảnh tốt giúp nhận diện ổn định</h3>
+              <p>Dùng ảnh đủ sáng, nhìn thẳng, không bị che mặt. Backend từ chối ảnh không có đúng một khuôn mặt.</p>
+              <span class="guidance-number">02</span>
+              <h3>Kiểm tra quyền Admin</h3>
+              <p>Quyền đăng ký được xác thực lại ở API; ẩn biểu mẫu ở frontend không phải là biện pháp bảo vệ quyền.</p>
+            </aside>
+          </div>
+        </section>
+
+        <section id="panel-history" class="tab-panel" role="tabpanel" aria-labelledby="tab-history" data-content="history" hidden>
+          <article class="card history-card">
+            <div class="card-heading">
+              <div>
+                <span class="eyebrow">CẬP NHẬT TỰ ĐỘNG</span>
+                <h2>Lịch sử điểm danh</h2>
+              </div>
+              <button id="refresh-history" class="button button-secondary" type="button">Làm mới</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Thời gian</th><th>Mã người dùng</th><th>Họ tên</th><th>Độ tin cậy</th></tr>
+                </thead>
+                <tbody id="history-body">
+                  <tr><td class="table-empty" colspan="4">Chưa có dữ liệu.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="history-footnote">Tự làm mới mỗi 3 giây khi đang mở tab này. Hiển thị tối đa 100 sự kiện gần nhất.</p>
+            <p id="history-message" class="inline-message" role="status"></p>
+          </article>
+        </section>
+      </section>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <footer class="footer">Face Attendance · Hãy thông báo và có cơ sở pháp lý phù hợp trước khi xử lý dữ liệu sinh trắc học.</footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,66 @@
+.tab-camera-toan-truong {
+  display: flex;
+  height: calc(100vh - 230px);
+  min-height: 480px;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border, #dbe3ee);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+
+.tab-camera-toan-truong__header {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border, #dbe3ee);
+}
+
+.tab-camera-toan-truong__header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.tab-camera-toan-truong__open {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--primary, #2563eb);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tab-camera-toan-truong__open:hover {
+  filter: brightness(1.08);
+}
+
+.tab-camera-toan-truong__frame {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  border: none;
+  background: #0b1220;
+}
+
+@media (max-width: 600px) {
+  .tab-camera-toan-truong {
+    height: calc(100dvh - 230px);
+    min-height: 420px;
+  }
+
+  .tab-camera-toan-truong__header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px;
+  }
+
+  .tab-camera-toan-truong__header h2 {
+    font-size: 14px;
+  }
+}

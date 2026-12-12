@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { auth } from "../firebase";
 import {
   GIO_CHIEU,
   GIO_SANG,
@@ -7,6 +8,8 @@ import {
   layNgayHomNay,
   layThuHienTai,
 } from "../thoiKhoaBieu";
+import { getFaces } from "../faceStorage";
+import { getTKB } from "../tkbStorage";
 import { isSoundEnabled, playSuccess, unlockAudio } from "../utils/sound";
 
 function phutTrongNgay(gio) {
@@ -45,9 +48,15 @@ function ThongBaoCamera({ thongBao }) {
 /* =============================================================
    TAB CAMERA AI
    ============================================================= */
-function TabCameraAI({ students, maLop, onMark }) {
+function TabCameraAI({
+  students,
+  maLop,
+  isAdmin = false,
+  onMark,
+}) {
   const [running, setRunning] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
+  const [cheDo, setCheDo] = useState("lop");
   const [facingMode, setFacingMode] = useState("environment");
   const [msg, setMsg] = useState("");
   const [thongBaoCamera, setThongBaoCamera] = useState(null);
@@ -60,6 +69,7 @@ function TabCameraAI({ students, maLop, onMark }) {
   const faceapiRef = useRef(null);
   const matcherRef = useRef(null);
   const tkbLopRef = useRef(null);
+  const tkbByClassRef = useRef(new Map());
   const activeClassRef = useRef(maLop);
   const lastDetectRef = useRef(0);
   const tietTimerRef = useRef(null);
@@ -70,8 +80,11 @@ function TabCameraAI({ students, maLop, onMark }) {
   const thongBaoTimeoutRef = useRef(null);
   const lastUnknownNoticeRef = useRef(0);
   const timeNoticeKeyRef = useRef("");
+  const schoolNoticeRef = useRef(new Map());
   const logContainerRef = useRef(null);
   const dangXuLyRef = useRef(false);   // ✅ Thêm dòng này — tránh overlap khi detect chậm
+  const canvasRef = useRef(null);
+  const requestControllerRef = useRef(null);
 
   function addLog(text) {
     const time = new Date().toTimeString().slice(0, 8);
@@ -123,9 +136,8 @@ function TabCameraAI({ students, maLop, onMark }) {
     let active = true;
     async function loadTKB() {
       tkbLopRef.current = null;
-      if (!maLop) return;
+      if (!maLop || cheDo === "toan-truong") return;
       try {
-        const { getTKB } = await import("../tkbStorage");
         const tkb = await getTKB(maLop);
         if (active) {
           console.log("✅ Load TKB lớp", maLop, ":", tkb);
@@ -139,16 +151,20 @@ function TabCameraAI({ students, maLop, onMark }) {
     return () => {
       active = false;
     };
-  }, [maLop]);
+  }, [maLop, cheDo]);
 
-  function checkThoiGianDiemDanh(classId, now = new Date()) {
+  function checkThoiGianDiemDanh(
+    classId,
+    now = new Date(),
+    tkbLop = classId === maLop ? tkbLopRef.current : null
+  ) {
     const taoKetQua = (status, tietHienTai, thongBao) => ({
       status,
       tietHienTai,
       thongBao,
     });
 
-    if (!classId || classId !== maLop || !tkbLopRef.current) {
+    if (!classId || !tkbLop) {
       return taoKetQua(
         "DA_QUA_TIET",
         null,
@@ -165,7 +181,7 @@ function TabCameraAI({ students, maLop, onMark }) {
       );
     }
 
-    const tkbNgay = tkbLopRef.current[thu];
+    const tkbNgay = tkbLop[thu];
     if (!tkbNgay) {
       return taoKetQua(
         "DA_QUA_TIET",
@@ -242,7 +258,177 @@ function TabCameraAI({ students, maLop, onMark }) {
     return faceapi;
   }
 
+  function getTKBTheoLop(classId) {
+    let request = tkbByClassRef.current.get(classId);
+    if (!request) {
+      request = getTKB(classId).catch((error) => {
+        tkbByClassRef.current.delete(classId);
+        throw error;
+      });
+      tkbByClassRef.current.set(classId, request);
+    }
+    return request;
+  }
+
+  function startInsightFace() {
+    const apiUrl = (
+      import.meta.env.VITE_FACE_API_URL || "http://localhost:8000"
+    ).replace(/\/+$/, "");
+
+    faceIntervalRef.current = setInterval(async () => {
+      if (dangXuLyRef.current) return;
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (!video || !canvas || video.readyState < 2 || !video.videoWidth) return;
+
+      const tokenUser = auth.currentUser;
+      if (!tokenUser) {
+        hienThongBao("error", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        void stop();
+        return;
+      }
+
+      dangXuLyRef.current = true;
+      const controller = new AbortController();
+      requestControllerRef.current = controller;
+      try {
+        const scale = Math.min(1, 640 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Không thể tạo canvas camera.");
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageBase64 = canvas.toDataURL("image/jpeg", 0.72);
+        const token = await tokenUser.getIdToken();
+        const response = await fetch(`${apiUrl}/api/nhan-dien`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ image_base64: imageBase64 }),
+          signal: controller.signal,
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(
+            payload.detail || payload.error || `Backend trả về lỗi ${response.status}.`
+          );
+        }
+
+        const matches = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload.results)
+            ? payload.results
+            : [];
+        for (const student of matches) {
+          if (!student.maHS || !student.maLop) continue;
+
+          let tkb;
+          try {
+            tkb = await getTKBTheoLop(student.maLop);
+          } catch (error) {
+            const noticeKey = `LOI_TKB:${student.maLop}`;
+            const lastNotice = schoolNoticeRef.current.get(noticeKey) || 0;
+            if (Date.now() - lastNotice >= 8000) {
+              schoolNoticeRef.current.set(noticeKey, Date.now());
+              hienThongBao(
+                "error",
+                `Không thể tải thời khóa biểu lớp ${student.maLop}.`,
+                5000
+              );
+              addLog(`❌ Lỗi tải TKB lớp ${student.maLop}: ${error.message}`);
+            }
+            continue;
+          }
+
+          const now = new Date();
+          const checkGio = checkThoiGianDiemDanh(student.maLop, now, tkb);
+          if (checkGio.status !== "DANG_TRONG_TIET") {
+            const tiet = checkGio.tietHienTai;
+            const noticeKey = [
+              layNgayHomNay(now),
+              student.maLop,
+              checkGio.status,
+              tiet?.buoi || "",
+              tiet?.tiet || "",
+            ].join(":");
+            const lastNotice = schoolNoticeRef.current.get(noticeKey) || 0;
+            if (Date.now() - lastNotice >= 8000) {
+              schoolNoticeRef.current.set(noticeKey, Date.now());
+              addLog(`⏰ Lớp ${student.maLop}: ${checkGio.thongBao}`);
+            }
+            continue;
+          }
+
+          const tiet = checkGio.tietHienTai;
+          const markKey = [
+            layNgayHomNay(now),
+            student.maLop,
+            student.maHS,
+            tiet.buoi,
+            tiet.tiet,
+          ].join(":");
+          if (markedInSessionRef.current.has(markKey)) continue;
+
+          const result = await onMark(student.maHS, tiet.buoi, tiet.tiet, {
+            sound: false,
+          });
+          markedInSessionRef.current.add(markKey);
+          const tenHocSinh = student.tenHS || student.maHS;
+          if (result?.ok) {
+            setSoNhanDien((count) => count + 1);
+            hienThongBao(
+              "success",
+              `Đã điểm danh: ${tenHocSinh} - Lớp ${student.maLop}`,
+              5000
+            );
+            if (isSoundEnabled()) playSuccess();
+          } else {
+            hienThongBao(
+              "warning",
+              result?.message || `Không thể điểm danh ${tenHocSinh}.`,
+              5000
+            );
+          }
+
+          addLog(
+            `🤖 ${tenHocSinh} (${Math.round((student.doTinCay || 0) * 100)}%) — Lớp ${student.maLop}, tiết ${tiet.tiet}${
+              result?.ok ? ` (${result.trangThai})` : ` — ${result?.message || "lỗi"}`
+            }`
+          );
+        }
+
+        if (matches.length === 0 && Date.now() - lastUnknownNoticeRef.current >= 8000) {
+          lastUnknownNoticeRef.current = Date.now();
+          hienThongBao("warning", "Chưa nhận diện được học sinh.", 2200, true);
+        } else if (matches.length > 1) {
+          addLog(`👥 InsightFace nhận diện ${matches.length} khuôn mặt trong ảnh`);
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.warn("Lỗi gọi backend InsightFace:", error);
+          hienThongBao(
+            "error",
+            `Không thể kết nối dịch vụ nhận diện: ${error.message}`,
+            5000,
+            true
+          );
+        }
+      } finally {
+        if (requestControllerRef.current === controller) {
+          requestControllerRef.current = null;
+        }
+        dangXuLyRef.current = false;
+      }
+    }, 250);
+  }
+
   async function start(cameraFacingMode = facingMode) {
+    if (cheDo === "toan-truong" && !isAdmin) {
+      setMsg("Chỉ Admin mới được dùng Camera Toàn trường.");
+      return;
+    }
     if (startingRef.current || streamRef.current) return;
     startingRef.current = true;
     setCameraStarting(true);
@@ -259,6 +445,7 @@ function TabCameraAI({ students, maLop, onMark }) {
       setSoNhanDien(0);
       markedInSessionRef.current = new Set();
       timeNoticeKeyRef.current = "";
+      schoolNoticeRef.current.clear();
       lastUnknownNoticeRef.current = 0;
       thongBaoRef.current = null;
       setThongBaoCamera(null);
@@ -321,6 +508,13 @@ function TabCameraAI({ students, maLop, onMark }) {
         return;
       }
 
+      if (cheDo === "toan-truong") {
+        setMsg("");
+        setRunning(true);
+        startInsightFace();
+        return;
+      }
+
       setMsg("Đang tải model nhận diện...");
       try {
         const faceapi = await loadFaceApi();
@@ -330,16 +524,22 @@ function TabCameraAI({ students, maLop, onMark }) {
           faceapi.nets.faceRecognitionNet.loadFromUri("/models"),
         ]);
 
-        const { getFaces } = await import("../faceStorage");
         const faces = await getFaces(maLop);
         const labeled = Object.keys(faces).map((id) => {
-          const descs = faces[id].map((d) => new Float32Array(d));
-          return new faceapi.LabeledFaceDescriptors(id, descs);
+          const descriptors = faces[id].map(
+            (descriptor) => new Float32Array(descriptor)
+          );
+          return new faceapi.LabeledFaceDescriptors(id, descriptors);
         });
+        const matcher =
+          labeled.length > 0 ? new faceapi.FaceMatcher(labeled, 0.5) : null;
 
-        if (labeled.length > 0) {
-          matcherRef.current = new faceapi.FaceMatcher(labeled, 0.5);
-          addLog(`✅ Đã load ${labeled.length} khuôn mặt`);
+        matcherRef.current = matcher;
+        if (matcher) {
+          const soNhanDang = matcher.labeledDescriptors.length;
+          addLog(
+                `✅ Đã load ${soNhanDang} khuôn mặt`
+          );
         } else {
           matcherRef.current = null;
           addLog("⚠️ Chưa có khuôn mặt nào đăng ký");
@@ -354,7 +554,7 @@ function TabCameraAI({ students, maLop, onMark }) {
         streamRef.current = null;
         video.srcObject = null;
         setRunning(false);
-        setMsg("Không thể tải model nhận diện: " + (error?.message || "Lỗi không xác định"));
+        setMsg("Không thể khởi tạo nhận diện: " + (error?.message || "Lỗi không xác định"));
       }
     } finally {
       startingRef.current = false;
@@ -405,16 +605,24 @@ function TabCameraAI({ students, maLop, onMark }) {
           const best = matcherRef.current.findBestMatch(det.descriptor);
           if (best.label === "unknown") continue;
 
-          const hs = students.find((s) => s.id === best.label);
+          const studentId = best.label;
+          const classId = maLop;
+          const hs = students.find((student) => student.id === studentId);
           if (!hs) continue;
           coHocSinhDuocNhanDien = true;
+          const tenHocSinh = hs.name || hs.hoTen || studentId;
 
           const nowDate = new Date();
-          const checkGio = checkThoiGianDiemDanh(maLop, nowDate);
+          const checkGio = checkThoiGianDiemDanh(
+            classId,
+            nowDate,
+            tkbLopRef.current
+          );
           if (checkGio.status !== "DANG_TRONG_TIET") {
             const tiet = checkGio.tietHienTai;
             const noticeKey = [
               layNgayHomNay(nowDate),
+              classId,
               checkGio.status,
               tiet?.buoi || "",
               tiet?.tiet || "",
@@ -431,6 +639,7 @@ function TabCameraAI({ students, maLop, onMark }) {
           const tiet = checkGio.tietHienTai;
           const markKey = [
             layNgayHomNay(nowDate),
+            classId,
             hs.id,
             tiet.buoi,
             tiet.tiet,
@@ -445,20 +654,20 @@ function TabCameraAI({ students, maLop, onMark }) {
             setSoNhanDien((c) => c + 1);
             hienThongBao(
               "success",
-              `Đã điểm danh: ${hs.name} - ${maLop}`,
+              `Đã điểm danh: ${tenHocSinh} - Lớp ${classId}`,
               5000
             );
             if (isSoundEnabled()) playSuccess();
           } else {
             hienThongBao(
               "error",
-              res?.message || `Không thể điểm danh ${hs.name}.`,
+              res?.message || `Không thể điểm danh ${tenHocSinh}.`,
               5000
             );
           }
 
           addLog(
-            `🤖 ${hs.name} (${Math.round((1 - best.distance) * 100)}%) — Tiết ${tiet.tiet}${
+            `🤖 ${tenHocSinh} (${Math.round((1 - best.distance) * 100)}%) — Lớp ${classId}, tiết ${tiet.tiet}${
               res?.ok
                 ? ` (${res.trangThai}${
                     res.phutTre > 0 ? `, trễ ${res.phutTre}p` : ""
@@ -499,6 +708,10 @@ function TabCameraAI({ students, maLop, onMark }) {
       clearInterval(faceIntervalRef.current);
       faceIntervalRef.current = null;
     }
+    if (requestControllerRef.current) {
+      requestControllerRef.current.abort();
+      requestControllerRef.current = null;
+    }
     const stream = streamRef.current;
     streamRef.current = null;
     if (stream) stream.getTracks().forEach((track) => track.stop());
@@ -523,6 +736,10 @@ function TabCameraAI({ students, maLop, onMark }) {
   }
 
   useEffect(() => {
+    if (cheDo === "toan-truong") {
+      activeClassRef.current = maLop;
+      return;
+    }
     if (activeClassRef.current === maLop) return;
     activeClassRef.current = maLop;
     matcherRef.current = null;
@@ -534,7 +751,7 @@ function TabCameraAI({ students, maLop, onMark }) {
     }
     setRunning(false);
     setMsg("");
-  }, [maLop]);
+  }, [cheDo, maLop]);
 
   useEffect(() => {
     return () => {
@@ -551,7 +768,38 @@ function TabCameraAI({ students, maLop, onMark }) {
       aria-label="Điểm danh bằng camera AI"
       style={{ paddingBottom: "100px" }}
     >
-      {tietHienTai ? (
+      {isAdmin && (
+        <div className="camera-mode-switch" role="group" aria-label="Chế độ camera">
+          <button
+            type="button"
+            className={cheDo === "lop" ? "active" : ""}
+            disabled={running || cameraStarting}
+            onClick={() => setCheDo("lop")}
+          >
+            Camera lớp
+          </button>
+          <button
+            type="button"
+            className={cheDo === "toan-truong" ? "active" : ""}
+            disabled={running || cameraStarting}
+            onClick={() => setCheDo("toan-truong")}
+          >
+            🌐 Camera Toàn trường
+          </button>
+        </div>
+      )}
+
+      {cheDo === "toan-truong" ? (
+        <div className="camera-status camera-status--lesson" role="status">
+          <div className="camera-status-copy">
+            <p className="camera-status-title">🌐 Camera Toàn trường</p>
+            <p className="camera-status-detail">
+              InsightFace xử lý ảnh qua backend; TKB được kiểm tra riêng theo lớp.
+            </p>
+          </div>
+          <span className="camera-badge">Đã nhận diện: {soNhanDien}</span>
+        </div>
+      ) : tietHienTai ? (
         <div className="camera-status camera-status--lesson" role="status">
           <div className="camera-status-copy">
             <p className="camera-status-title">
@@ -588,6 +836,7 @@ function TabCameraAI({ students, maLop, onMark }) {
           style={{ width: "100%", height: "auto", objectFit: "cover" }}
           aria-label="Hình ảnh camera điểm danh"
         />
+        <canvas ref={canvasRef} hidden aria-hidden="true" />
         <div className="camera-video-overlay" aria-hidden="true">
           <span className="camera-corner camera-corner--tl" />
           <span className="camera-corner camera-corner--tr" />

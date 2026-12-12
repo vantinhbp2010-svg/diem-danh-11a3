@@ -38,6 +38,7 @@ import {
 } from "./offlineSync";
 import { logout, getUser, subscribeTeacherState } from "./auth";
 import { useStudents } from "./StudentsContext";
+import MenuTinhNang from "./MenuTinhNang";
 import { useUx } from "./UxContext";
 import { SkeletonLoading } from "./UxComponents";
 import SkeletonCard from "./components/skeleton/SkeletonCard";
@@ -73,13 +74,15 @@ function mergeQueuedAttendance(attendanceForDate, date) {
 
 const News = lazy(() => import("./News"));
 const TabThiDua = lazy(() => import("./TabThiDua"));
-const TabXepHangLop = lazy(() => import("./TabXepHangLop"));
 const TabBaoCaoToanTruong = lazy(() => import("./TabBaoCaoToanTruong"));
 const QuanLyLop = lazy(() => import("./QuanLyLop"));
 const TabThoiKhoaBieu = lazy(() => import("./TabThoiKhoaBieu"));
 const TabQuanLyTaiKhoan = lazy(() => import("./TabQuanLyTaiKhoan"));
 const TabDiemDanh = lazy(() => import("./tabs/TabDiemDanh"));
 const TabCameraAI = lazy(() => import("./tabs/TabCameraAI"));
+const TabCameraToanTruong = lazy(() =>
+  import("./components/TabCameraToanTruong")
+);
 const TabLichSu = lazy(() => import("./tabs/TabLichSu"));
 const TabThongKe = lazy(() => import("./tabs/TabThongKe"));
 const TabDangKyMat = lazy(() => import("./tabs/TabDangKyMat"));
@@ -128,6 +131,7 @@ class ErrorBoundary extends Component {
 export default function App() {
   const [nhom, setNhom] = useState("diemdanh");
   const [tabCon, setTabCon] = useState("homnay");
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isTeacher, setIsTeacher] = useState(false);
   const [attendance, setAttendance] = useState({});
@@ -760,6 +764,17 @@ export default function App() {
 
   const total = students.length;
 
+  function chonMenuFeature(id) {
+    setNhom(id);
+    if (id === "news") setTabCon("news");
+    setIsMenuOpen(false);
+  }
+
+  function chonThoiKhoaBieu() {
+    setNhom("hocsinh");
+    setTabCon("tkb");
+  }
+
   if (loadingStudents) {
     return (
       <MotionConfig reducedMotion="user">
@@ -842,8 +857,17 @@ export default function App() {
           </button>
         </div>
 
-        {/* Vẫn cho phép vào nhóm Học sinh để tạo lớp */}
+        {/* Điều hướng vẫn có sẵn khi chưa chọn được lớp */}
         <div className="nhom-tabs">
+          <button
+            className={nhom === "diemdanh" ? "active" : ""}
+            onClick={() => {
+              setNhom("diemdanh");
+              setTabCon("homnay");
+            }}
+          >
+            📋 Điểm danh
+          </button>
           <button
             className={nhom === "hocsinh" ? "active" : ""}
             onClick={() => {
@@ -854,29 +878,20 @@ export default function App() {
             👥 Học sinh
           </button>
           <button
-            className={nhom === "news" ? "active" : ""}
-            onClick={() => {
-              setNhom("news");
-              setTabCon("news");
-            }}
-          >
-            📰 Bản tin
-          </button>
-          <button
             className={nhom === "thidua" ? "active" : ""}
             onClick={() => setNhom("thidua")}
           >
             🎯 Thi đua
           </button>
+          <button
+            className={
+              nhom === "hocsinh" && tabCon === "tkb" ? "active" : ""
+            }
+            onClick={chonThoiKhoaBieu}
+          >
+            📅 Thời khóa biểu
+          </button>
           {(isAdmin || isTeacher) && (
-            <button
-              className={nhom === "xephanglop" ? "active" : ""}
-              onClick={() => setNhom("xephanglop")}
-            >
-              🏆 Xếp hạng lớp
-            </button>
-          )}
-          {isAdmin && (
             <button
               className={nhom === "baocaotoantruong" ? "active" : ""}
               onClick={() => setNhom("baocaotoantruong")}
@@ -884,12 +899,20 @@ export default function App() {
               📊 Báo cáo toàn trường
             </button>
           )}
-          <button
-            className={nhom === "caidat" ? "active" : ""}
-            onClick={() => setNhom("caidat")}
-          >
-            ⚙️ Cài đặt
-          </button>
+          {isAdmin && (
+            <button
+              className={nhom === "camera-toan-truong" ? "active" : ""}
+              onClick={() => setNhom("camera-toan-truong")}
+            >
+              🤖 Camera AI Toàn trường
+            </button>
+          )}
+          <MenuTinhNang
+            isOpen={isMenuOpen}
+            setIsOpen={setIsMenuOpen}
+            active={nhom === "news" || nhom === "caidat"}
+            onSelect={chonMenuFeature}
+          />
         </div>
 
         <AnimatePresence mode="wait" initial={false}>
@@ -914,12 +937,6 @@ export default function App() {
                 >
                   📋 Quản lý lớp
                 </button>
-                <button
-                  className={tabCon === "tkb" ? "active" : ""}
-                  onClick={() => setTabCon("tkb")}
-                >
-                  📅 Thời khóa biểu
-                </button>
               </div>
               <AnimatePresence mode="wait" initial={false}>
                 {tabCon === "quanly" && (
@@ -934,6 +951,11 @@ export default function App() {
                       <QuanLyLop isAdmin={isAdmin} />
                     </Suspense>
                   </motion.div>
+                )}
+                {tabCon === "tkb" && (
+                  <Suspense fallback={<SkeletonLoading />}>
+                    <TabThoiKhoaBieu maLop={maLop} />
+                  </Suspense>
                 )}
               </AnimatePresence>
             </motion.div>
@@ -1018,20 +1040,7 @@ export default function App() {
               </Suspense>
             </motion.div>
           )}
-          {nhom === "xephanglop" && (isAdmin || isTeacher) && (
-            <motion.div
-              key="xephanglop"
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
-              transition={{ duration: 0.22 }}
-            >
-              <Suspense fallback={<SkeletonTable rows={6} cols={4} />}>
-                <TabXepHangLop />
-              </Suspense>
-            </motion.div>
-          )}
-          {nhom === "baocaotoantruong" && isAdmin && (
+          {nhom === "baocaotoantruong" && (isAdmin || isTeacher) && (
             <motion.div
               key="baocaotoantruong"
               initial={{ opacity: 0, x: 24 }}
@@ -1041,6 +1050,19 @@ export default function App() {
             >
               <Suspense fallback={<SkeletonTable rows={6} cols={5} />}>
                 <TabBaoCaoToanTruong />
+              </Suspense>
+            </motion.div>
+          )}
+          {nhom === "camera-toan-truong" && isAdmin && (
+            <motion.div
+              key="camera-toan-truong"
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -24 }}
+              transition={{ duration: 0.22 }}
+            >
+              <Suspense fallback={<SkeletonLoading />}>
+                <TabCameraToanTruong />
               </Suspense>
             </motion.div>
           )}
@@ -1156,29 +1178,20 @@ export default function App() {
           👥 Học sinh
         </button>
         <button
-          className={nhom === "news" ? "active" : ""}
-          onClick={() => {
-            setNhom("news");
-            setTabCon("news");
-          }}
-        >
-          📰 Bản tin
-        </button>
-        <button
           className={nhom === "thidua" ? "active" : ""}
           onClick={() => setNhom("thidua")}
         >
           🎯 Thi đua
         </button>
+        <button
+          className={
+            nhom === "hocsinh" && tabCon === "tkb" ? "active" : ""
+          }
+          onClick={chonThoiKhoaBieu}
+        >
+          📅 Thời khóa biểu
+        </button>
         {(isAdmin || isTeacher) && (
-          <button
-            className={nhom === "xephanglop" ? "active" : ""}
-            onClick={() => setNhom("xephanglop")}
-          >
-            🏆 Xếp hạng lớp
-          </button>
-        )}
-        {isAdmin && (
           <button
             className={nhom === "baocaotoantruong" ? "active" : ""}
             onClick={() => setNhom("baocaotoantruong")}
@@ -1186,12 +1199,20 @@ export default function App() {
             📊 Báo cáo toàn trường
           </button>
         )}
-        <button
-          className={nhom === "caidat" ? "active" : ""}
-          onClick={() => setNhom("caidat")}
-        >
-          ⚙️ Cài đặt
-        </button>
+        {isAdmin && (
+          <button
+            className={nhom === "camera-toan-truong" ? "active" : ""}
+            onClick={() => setNhom("camera-toan-truong")}
+          >
+            🤖 Camera AI Toàn trường
+          </button>
+        )}
+        <MenuTinhNang
+          isOpen={isMenuOpen}
+          setIsOpen={setIsMenuOpen}
+          active={nhom === "news" || nhom === "caidat"}
+          onSelect={chonMenuFeature}
+        />
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
@@ -1277,6 +1298,7 @@ export default function App() {
                     <TabCameraAI
                       students={students}
                       maLop={maLop}
+                      isAdmin={isAdmin}
                       onMark={handleMark}
                     />
                   </Suspense>
@@ -1356,12 +1378,6 @@ export default function App() {
                 onClick={() => setTabCon("quanly")}
               >
                 📋 Quản lý lớp
-              </button>
-              <button
-                className={tabCon === "tkb" ? "active" : ""}
-                onClick={() => setTabCon("tkb")}
-              >
-                📅 Thời khóa biểu
               </button>
             </div>
             <AnimatePresence mode="wait" initial={false}>
@@ -1488,20 +1504,7 @@ export default function App() {
             </Suspense>
           </motion.div>
         )}
-        {nhom === "xephanglop" && (isAdmin || isTeacher) && (
-          <motion.div
-            key="xephanglop"
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -24 }}
-            transition={{ duration: 0.22 }}
-          >
-            <Suspense fallback={<SkeletonTable rows={6} cols={4} />}>
-              <TabXepHangLop />
-            </Suspense>
-          </motion.div>
-        )}
-        {nhom === "baocaotoantruong" && isAdmin && (
+        {nhom === "baocaotoantruong" && (isAdmin || isTeacher) && (
           <motion.div
             key="baocaotoantruong"
             initial={{ opacity: 0, x: 24 }}
@@ -1511,6 +1514,19 @@ export default function App() {
           >
             <Suspense fallback={<SkeletonTable rows={6} cols={5} />}>
               <TabBaoCaoToanTruong />
+            </Suspense>
+          </motion.div>
+        )}
+        {nhom === "camera-toan-truong" && isAdmin && (
+          <motion.div
+            key="camera-toan-truong"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ duration: 0.22 }}
+          >
+            <Suspense fallback={<SkeletonLoading />}>
+              <TabCameraToanTruong />
             </Suspense>
           </motion.div>
         )}
