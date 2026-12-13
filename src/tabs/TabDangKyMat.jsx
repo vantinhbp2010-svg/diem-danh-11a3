@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { Client } from "@gradio/client"; // ✅ Thư viện gọi Hugging Face
 import { confirmToast } from "../utils/toast";
 
 /* =============================================================
-   TAB ĐĂNG KÝ KHUÔN MẶT
+   TAB ĐĂNG KÝ KHUÔN MẶT (InsightFace 512D)
    ============================================================= */
 function TabDangKyMat({ students, maLop }) {
   const [selectedId, setSelectedId] = useState(students[0]?.id || "");
@@ -16,103 +17,91 @@ function TabDangKyMat({ students, maLop }) {
   const [soDaChup, setSoDaChup] = useState(0);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
-  const faceapiRef = useRef(null);
+  const canvasRef = useRef(null);
 
+  // Khởi tạo camera
   useEffect(() => {
     async function init() {
       try {
-        const faceapi = await import("face-api.js");
-        faceapiRef.current = faceapi;
-
-        await Promise.all([
-          faceapi.nets.tinyFaceDetector.loadFromUri("/models"),
-          faceapi.nets.faceLandmark68Net.loadFromUri("/models"),
-          faceapi.nets.faceRecognitionNet.loadFromUri("/models"),
-        ]);
-
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
-        });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         streamRef.current = stream;
         if (videoRef.current) videoRef.current.srcObject = stream;
         setLoaded(true);
         setStatus("✅ Camera sẵn sàng — chọn học sinh và bấm Chụp");
       } catch (err) {
-        setStatus("❌ Lỗi: " + err.message);
+        setStatus("❌ Lỗi camera: " + err.message);
       }
     }
     init();
     return () => {
-      if (streamRef.current)
+      if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
+      }
     };
   }, []);
 
+  // Hàm chụp và gửi lên Hugging Face
   async function capture() {
     if (saving) return;
     setSaving(true);
-    setStatus("⏳ Đang nhận diện khuôn mặt...");
+    setStatus("⏳ Đang gửi ảnh lên AI (InsightFace)...");
 
     try {
-      const faceapi = faceapiRef.current;
-      if (!faceapi) {
-        setStatus("❌ Model chưa load xong");
-        setSaving(false);
-        return;
-      }
-
-      const options = new faceapi.TinyFaceDetectorOptions({
-        inputSize: 224,
-        scoreThreshold: 0.4,
-      });
-
       const videoEl = videoRef.current;
-      if (!videoEl) {
-        setStatus("❌ Camera chưa sẵn sàng");
-        setSaving(false);
-        return;
-      }
-      if (videoEl.readyState < 2) {
-        setStatus("❌ Camera chưa load xong — đợi 2 giây rồi thử lại");
-        setSaving(false);
-        return;
-      }
-      if (!videoEl.videoWidth || !videoEl.videoHeight) {
-        setStatus("❌ Camera chưa có hình — kiểm tra kết nối camera");
+      const canvas = canvasRef.current;
+      if (!videoEl || !canvas || videoEl.readyState < 2 || !videoEl.videoWidth) {
+        setStatus("❌ Camera chưa sẵn sàng, vui lòng thử lại.");
         setSaving(false);
         return;
       }
 
-      const det = await faceapi
-        .detectSingleFace(videoEl, options)
-        .withFaceLandmarks()
-        .withFaceDescriptor();
+      // 1. Chụp ảnh từ camera
+      const scale = Math.min(1, 640 / videoEl.videoWidth);
+      canvas.width = Math.round(videoEl.videoWidth * scale);
+      canvas.height = Math.round(videoEl.videoHeight * scale);
+      const context = canvas.getContext("2d");
+      context.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+      
+      // Chuyển thành Blob
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
 
-      if (!det) {
-        setStatus("❌ Không thấy khuôn mặt");
-        setSaving(false);
-        return;
-      }
+      // 2. Kết nối tới Hugging Face
+      const app = await Client.connect("Tinhbpvn/diem-danh-ai");
 
-      setStatus("⏳ Đang lưu...");
-      const { saveFace } = await import("../faceStorage");
-      await saveFace(maLop, selected, det.descriptor);
+      // 3. Gửi ảnh lên để đăng ký
+      // Endpoint /dang_ky_khuon_mat phải khớp với hàm trong app.py
+      const result = await app.predict("/dang_ky_khuon_mat", [
+        blob, // File ảnh
+        selected, // Mã HS
+        students.find(s => s.id === selected)?.name || "Không rõ tên" // Tên HS
+      ]);
 
-      const hs = students.find((s) => s.id === selected);
-      setStatus(`✅ Đã lưu khuôn mặt: ${hs?.name}`);
-      setSoDaChup((c) => c + 1);
+      const outputText = result.data[0] || "";
+      console.log("Kết quả từ Hugging Face:", outputText);
 
-      const idx = students.findIndex((s) => s.id === selected);
-      if (idx < students.length - 1) {
-        setTimeout(() => setSelectedId(students[idx + 1].id), 800);
+      // 4. Xử lý kết quả trả về
+      if (outputText.includes("✅ Đăng ký thành công")) {
+        const hs = students.find((s) => s.id === selected);
+        setStatus(`✅ Đã lưu khuôn mặt 512D: ${hs?.name}`);
+        setSoDaChup((c) => c + 1);
+
+        // Tự động chuyển sang học sinh tiếp theo
+        const idx = students.findIndex((s) => s.id === selected);
+        if (idx < students.length - 1) {
+          setTimeout(() => setSelectedId(students[idx + 1].id), 800);
+        }
+      } else {
+        setStatus(`❌ Lỗi từ AI: ${outputText}`);
       }
     } catch (err) {
-      setStatus("❌ Lỗi: " + err.message);
+      console.error("Lỗi đăng ký:", err);
+      setStatus(`❌ Lỗi kết nối: ${err.message}`);
     } finally {
       setSaving(false);
     }
   }
 
+  // Hàm xóa khuôn mặt (giữ nguyên)
   async function xoaMat() {
     const hs = students.find((s) => s.id === selected);
     if (!(await confirmToast({
@@ -199,6 +188,7 @@ function TabDangKyMat({ students, maLop }) {
             border: "3px solid #3b82f6",
           }}
         />
+        <canvas ref={canvasRef} style={{ display: "none" }} />
       </div>
 
       <motion.button
