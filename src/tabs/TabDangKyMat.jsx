@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Client } from "@gradio/client";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { db } from "../firebase"; // Đảm bảo đường dẫn này đúng
 import { confirmToast } from "../utils/toast";
-import { saveFace } from "../faceStorage"; // ✅ Import hàm lưu vector 128D
+import { saveFace } from "../faceStorage"; // ✅ Hàm lưu vector 128D
 
-/* =============================================================
-   TAB ĐĂNG KÝ KHUÔN MẶT (Lưu cả 2 định dạng: 128D và 512D)
-   ============================================================= */
 function TabDangKyMat({ students, maLop }) {
   const [selectedId, setSelectedId] = useState(students[0]?.id || "");
   const selected = students.some((student) => student.id === selectedId)
@@ -21,7 +20,7 @@ function TabDangKyMat({ students, maLop }) {
   const canvasRef = useRef(null);
   const faceapiRef = useRef(null);
 
-  // Khởi tạo camera và model face-api.js (để lấy vector 128D cho Camera lớp)
+  // Khởi tạo camera và model face-api.js (để lấy vector 128D)
   useEffect(() => {
     async function init() {
       try {
@@ -49,7 +48,7 @@ function TabDangKyMat({ students, maLop }) {
     };
   }, []);
 
-  // Hàm chụp và lưu 2 nơi
+  // Hàm chụp và lưu 2 nơi (128D và 512D)
   async function capture() {
     if (saving) return;
     setSaving(true);
@@ -69,14 +68,13 @@ function TabDangKyMat({ students, maLop }) {
       if (faceapi) {
         const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 });
         const det = await faceapi.detectSingleFace(videoEl, options).withFaceLandmarks().withFaceDescriptor();
-
         if (det) {
           await saveFace(maLop, selected, det.descriptor);
           console.log("✅ Đã lưu vector 128D vào lop/.../faces");
         }
       }
 
-      // 2. Chụp ảnh và gửi lên Hugging Face để lưu vector 512D cho Camera Toàn trường
+      // 2. Chụp ảnh và gửi lên Hugging Face để lấy vector 512D
       const scale = Math.min(1, 640 / videoEl.videoWidth);
       canvas.width = Math.round(videoEl.videoWidth * scale);
       canvas.height = Math.round(videoEl.videoHeight * scale);
@@ -85,28 +83,47 @@ function TabDangKyMat({ students, maLop }) {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
 
       const app = await Client.connect("Tinhbpvn/diem-danh-ai");
-      const result = await app.predict("/dang_ky_khuon_mat", [
-        blob,
-        selected,
-        students.find(s => s.id === selected)?.name || "Không rõ tên"
-      ]);
+      
+      // ✅ Gọi endpoint mới trả về vector (không lưu)
+      const result = await app.predict("/lay_vector_512", [blob]);
+      const embedding512 = result.data[0]; // Mảng 512 số
 
-      const outputText = result.data[0] || "";
-      console.log("Kết quả từ Hugging Face:", outputText);
+      if (!embedding512 || !Array.isArray(embedding512) || embedding512.length !== 512) {
+        throw new Error("Không lấy được vector 512 chiều từ AI.");
+      }
 
-      // Kiểm tra kết quả trả về (đã sửa khớp với code Python không dấu)
-      if (outputText.includes("Dang ky thanh cong")) {
-        const hs = students.find((s) => s.id === selected);
-        setStatus(`✅ Đã lưu khuôn mặt (128D + 512D): ${hs?.name}`);
-        setSoDaChup((c) => c + 1);
+      console.log("✅ Đã lấy vector 512D từ Hugging Face");
 
-        // Tự động chuyển sang học sinh tiếp theo
-        const idx = students.findIndex((s) => s.id === selected);
-        if (idx < students.length - 1) {
-          setTimeout(() => setSelectedId(students[idx + 1].id), 800);
+      // 3. Tự lưu vector 512D vào Firebase (diemdanh/faces)
+      const docRef = doc(db, "diemdanh", "faces");
+      const docSnap = await getDoc(docRef);
+      
+      let currentData = {};
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.data && typeof data.data === "object") {
+          currentData = data.data;
         }
-      } else {
-        setStatus(`⚠️ Lưu 128D thành công, nhưng lỗi 512D: ${outputText}`);
+      }
+
+      // Cập nhật học sinh mới
+      currentData[selected] = {
+        name: students.find(s => s.id === selected)?.name || "Không rõ tên",
+        embedding: embedding512,
+      };
+
+      await setDoc(docRef, { data: currentData });
+      console.log("✅ Đã lưu vector 512D vào Firebase thành công");
+
+      // Hiển thị thông báo thành công
+      const hs = students.find((s) => s.id === selected);
+      setStatus(`✅ Đã lưu khuôn mặt (128D + 512D): ${hs?.name}`);
+      setSoDaChup((c) => c + 1);
+
+      // Tự động chuyển sang học sinh tiếp theo
+      const idx = students.findIndex((s) => s.id === selected);
+      if (idx < students.length - 1) {
+        setTimeout(() => setSelectedId(students[idx + 1].id), 800);
       }
     } catch (err) {
       console.error("Lỗi đăng ký:", err);
@@ -116,7 +133,7 @@ function TabDangKyMat({ students, maLop }) {
     }
   }
 
-  // Hàm xóa khuôn mặt (xóa cả 2 nơi)
+  // Hàm xóa khuôn mặt
   async function xoaMat() {
     const hs = students.find((s) => s.id === selected);
     if (!(await confirmToast({ message: `Xóa khuôn mặt của ${hs?.name}?`, destructive: true }))) return;
@@ -124,7 +141,7 @@ function TabDangKyMat({ students, maLop }) {
     try {
       const { clearFaces } = await import("../faceStorage");
       await clearFaces(maLop, selected);
-      setStatus(`🗑️ Đã xóa khuôn mặt của ${hs?.name} (cả 128D và 512D)`);
+      setStatus(`🗑️ Đã xóa khuôn mặt của ${hs?.name}`);
     } catch (err) {
       setStatus("❌ Lỗi xóa: " + err.message);
     } finally {
