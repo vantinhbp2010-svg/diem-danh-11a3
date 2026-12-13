@@ -170,7 +170,7 @@ function TabCameraAI({ students, maLop, isAdmin = false, onMark }) {
   }
 
   // ✅ HÀM QUÉT INSIGHTFACE (Đã thêm log chi tiết)
-  function startInsightFace() {
+   function startInsightFace() {
     console.log("🔥 [DEBUG] Bắt đầu quét InsightFace (Camera Toàn trường)");
     addLog("🔥 [DEBUG] Bắt đầu quét InsightFace...");
 
@@ -179,7 +179,6 @@ function TabCameraAI({ students, maLop, isAdmin = false, onMark }) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (!video || !canvas || video.readyState < 2 || !video.videoWidth) {
-        // console.log("⏳ Video chưa sẵn sàng");
         return;
       }
 
@@ -196,28 +195,30 @@ function TabCameraAI({ students, maLop, isAdmin = false, onMark }) {
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.72));
 
         if (!gradioClientRef.current) {
-          console.log("⏳ [DEBUG] Đang kết nối Gradio Client...");
           addLog("⏳ Đang kết nối Gradio Client...");
           gradioClientRef.current = await Client.connect("Tinhbpvn/diem-danh-ai");
-          console.log("✅ [DEBUG] Kết nối Gradio Client thành công!");
           addLog("✅ Kết nối Gradio Client thành công!");
         }
         const app = gradioClientRef.current;
 
-        console.log("📤 [DEBUG] Đang gửi ảnh lên Hugging Face...");
+        // ✅ Thêm log trước khi gửi ảnh
+        addLog("📤 Đang gửi ảnh lên Hugging Face...");
+        
+        // Gọi API
         const result = await app.predict("/quet_diem_danh", [blob]);
-        const outputText = result.data[0] || "";
-        console.log("📥 [DEBUG] Kết quả từ Hugging Face:", outputText);
+        
+        // ✅ Thêm log sau khi có kết quả
+        addLog("📥 Đã nhận kết quả từ Hugging Face");
 
-        // Hiển thị log kết quả trả về
+        const outputText = result.data[0] || "";
+        addLog(`📝 Kết quả: ${outputText}`);
+
         if (outputText.includes("❌ Người lạ")) {
-           addLog("❌ Người lạ (Không tìm thấy trong Firebase)");
            if (Date.now() - lastUnknownNoticeRef.current >= 8000) {
               lastUnknownNoticeRef.current = Date.now();
               hienThongBao("warning", "Chưa nhận diện được học sinh.", 2200, true);
            }
         } else if (outputText.includes("✅ Nhận diện:")) {
-           addLog(`🤖 ${outputText}`);
            const match = outputText.match(/\((.*?)\)/);
            if (match && match[1]) {
              const maHS = match[1];
@@ -240,19 +241,16 @@ function TabCameraAI({ students, maLop, isAdmin = false, onMark }) {
                 }
              }
            }
-        } else {
-           // Log nếu có text lạ trả về
-           addLog(`📥 Kết quả: ${outputText}`);
         }
-
       } catch (error) {
         console.warn("Lỗi gọi API Gradio:", error);
-        addLog(`❌ Lỗi API: ${error.message}`);
+        // ✅ In lỗi chi tiết ra màn hình Nhật ký
+        addLog(`❌ Lỗi API: ${error.message || JSON.stringify(error)}`);
         hienThongBao("error", `Không thể kết nối dịch vụ nhận diện: ${error.message}`, 5000, true);
       } finally {
         dangXuLyRef.current = false;
       }
-    }, 1500); // Tăng lên 1.5s để tránh lag
+    }, 3000); // Tăng lên 3 giây để tránh quá tải (mỗi 1s có thể gây nghẽn)
   }
 
   async function start(cameraFacingMode = facingMode) {
