@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Client } from "@gradio/client";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db } from "../firebase"; // Đảm bảo đường dẫn này đúng
+import { db } from "../firebase";
 import { confirmToast } from "../utils/toast";
-import { saveFace } from "../faceStorage"; // ✅ Hàm lưu vector 128D
+import { saveFace } from "../faceStorage";
 
 function TabDangKyMat({ students, maLop }) {
   const [selectedId, setSelectedId] = useState(students[0]?.id || "");
@@ -20,7 +20,6 @@ function TabDangKyMat({ students, maLop }) {
   const canvasRef = useRef(null);
   const faceapiRef = useRef(null);
 
-  // Khởi tạo camera và model face-api.js (để lấy vector 128D)
   useEffect(() => {
     async function init() {
       try {
@@ -48,7 +47,6 @@ function TabDangKyMat({ students, maLop }) {
     };
   }, []);
 
-  // Hàm chụp và lưu 2 nơi (128D và 512D)
   async function capture() {
     if (saving) return;
     setSaving(true);
@@ -83,21 +81,30 @@ function TabDangKyMat({ students, maLop }) {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
 
       const app = await Client.connect("Tinhbpvn/diem-danh-ai");
-      
-      // ✅ Gọi endpoint mới trả về vector (không lưu)
       const result = await app.predict("/lay_vector_512", [blob]);
-      const embedding512 = result.data[0]; // Mảng 512 số
+      
+      // ✅ IN RA DỮ LIỆU THỰC TẾ ĐỂ DEBUG
+      const embedding512 = result.data[0];
+      console.log("🔍 [DEBUG] Dữ liệu AI trả về:", embedding512);
+      console.log("🔍 [DEBUG] Kiểu dữ liệu:", typeof embedding512);
+      console.log("🔍 [DEBUG] Là mảng?", Array.isArray(embedding512));
+      if (Array.isArray(embedding512)) {
+        console.log("🔍 [DEBUG] Độ dài mảng:", embedding512.length);
+      }
 
-      if (!embedding512 || !Array.isArray(embedding512) || embedding512.length !== 512) {
-        throw new Error("Không lấy được vector 512 chiều từ AI.");
+      // Kiểm tra và báo lỗi chi tiết
+      if (!embedding512 || !Array.isArray(embedding512)) {
+        throw new Error(`AI trả về không phải mảng: ${JSON.stringify(embedding512)}`);
+      }
+      if (embedding512.length !== 512) {
+        throw new Error(`Vector có ${embedding512.length} chiều (cần 512).`);
       }
 
       console.log("✅ Đã lấy vector 512D từ Hugging Face");
 
-      // 3. Tự lưu vector 512D vào Firebase (diemdanh/faces)
+      // 3. Lưu vào Firebase
       const docRef = doc(db, "diemdanh", "faces");
       const docSnap = await getDoc(docRef);
-      
       let currentData = {};
       if (docSnap.exists()) {
         const data = docSnap.data();
@@ -106,7 +113,6 @@ function TabDangKyMat({ students, maLop }) {
         }
       }
 
-      // Cập nhật học sinh mới
       currentData[selected] = {
         name: students.find(s => s.id === selected)?.name || "Không rõ tên",
         embedding: embedding512,
@@ -115,25 +121,22 @@ function TabDangKyMat({ students, maLop }) {
       await setDoc(docRef, { data: currentData });
       console.log("✅ Đã lưu vector 512D vào Firebase thành công");
 
-      // Hiển thị thông báo thành công
       const hs = students.find((s) => s.id === selected);
       setStatus(`✅ Đã lưu khuôn mặt (128D + 512D): ${hs?.name}`);
       setSoDaChup((c) => c + 1);
 
-      // Tự động chuyển sang học sinh tiếp theo
       const idx = students.findIndex((s) => s.id === selected);
       if (idx < students.length - 1) {
         setTimeout(() => setSelectedId(students[idx + 1].id), 800);
       }
     } catch (err) {
-      console.error("Lỗi đăng ký:", err);
+      console.error("❌ Lỗi đăng ký:", err);
       setStatus(`❌ Lỗi: ${err.message}`);
     } finally {
       setSaving(false);
     }
   }
 
-  // Hàm xóa khuôn mặt
   async function xoaMat() {
     const hs = students.find((s) => s.id === selected);
     if (!(await confirmToast({ message: `Xóa khuôn mặt của ${hs?.name}?`, destructive: true }))) return;
@@ -155,7 +158,7 @@ function TabDangKyMat({ students, maLop }) {
   return (
     <>
       <p style={{ background: "#dbeafe", padding: 10, borderRadius: 8 }}>
-        💡 Chọn học sinh → nhìn thẳng camera → bấm <b>📸 Chụp</b> (Hệ thống sẽ tự động lưu vào cả 2 nơi)
+        💡 Chọn học sinh → nhìn thẳng camera → bấm <b>📸 Chụp</b>
       </p>
 
       <p>
