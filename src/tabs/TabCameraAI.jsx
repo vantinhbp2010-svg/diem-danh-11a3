@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { Client } from "@gradio/client"; // ✅ Thư viện mới
 import { auth } from "../firebase";
 import {
   GIO_CHIEU,
@@ -44,7 +45,6 @@ function ThongBaoCamera({ thongBao }) {
     </div>
   );
 }
-
 /* =============================================================
    TAB CAMERA AI
    ============================================================= */
@@ -82,9 +82,12 @@ function TabCameraAI({
   const timeNoticeKeyRef = useRef("");
   const schoolNoticeRef = useRef(new Map());
   const logContainerRef = useRef(null);
-  const dangXuLyRef = useRef(false);   // ✅ Thêm dòng này — tránh overlap khi detect chậm
+  const dangXuLyRef = useRef(false); 
   const canvasRef = useRef(null);
   const requestControllerRef = useRef(null);
+  
+  // ✅ Biến lưu trữ Client Instance của Gradio
+  const gradioClientRef = useRef(null);
 
   function addLog(text) {
     const time = new Date().toTimeString().slice(0, 8);
@@ -140,7 +143,6 @@ function TabCameraAI({
       try {
         const tkb = await getTKB(maLop);
         if (active) {
-          console.log("✅ Load TKB lớp", maLop, ":", tkb);
           tkbLopRef.current = tkb;
         }
       } catch (err) {
@@ -165,29 +167,17 @@ function TabCameraAI({
     });
 
     if (!classId || !tkbLop) {
-      return taoKetQua(
-        "DA_QUA_TIET",
-        null,
-        "Không tải được thời khóa biểu lớp. Không thể điểm danh."
-      );
+      return taoKetQua("DA_QUA_TIET", null, "Không tải được thời khóa biểu lớp.");
     }
 
     const thu = layThuHienTai(now);
     if (!thu) {
-      return taoKetQua(
-        "DA_QUA_TIET",
-        null,
-        "Hôm nay không có tiết học. Không thể điểm danh."
-      );
+      return taoKetQua("DA_QUA_TIET", null, "Hôm nay không có tiết học.");
     }
 
     const tkbNgay = tkbLop[thu];
     if (!tkbNgay) {
-      return taoKetQua(
-        "DA_QUA_TIET",
-        null,
-        "Hôm nay lớp không có thời khóa biểu. Không thể điểm danh."
-      );
+      return taoKetQua("DA_QUA_TIET", null, "Hôm nay lớp không có thời khóa biểu.");
     }
 
     const tietSang = layTietCoTrongTKB(tkbNgay, "sang", GIO_SANG);
@@ -214,42 +204,24 @@ function TabCameraAI({
       gioHienTai > phutTrongNgay(tietSangCuoi.ra) &&
       gioHienTai < phutTrongNgay(tietChieuDau.vao)
     ) {
-      return taoKetQua(
-        "CHO_TIET_CHIEU",
-        tietChieuDau,
-        "Đã hết tiết sáng. Chiều nay có tiết, vui lòng quay lại điểm danh vào buổi chiều."
-      );
+      return taoKetQua("CHO_TIET_CHIEU", tietChieuDau, "Đã hết tiết sáng. Vui lòng quay lại vào buổi chiều.");
     }
 
     const tietDaHet = tatCaTiet
       .filter((tiet) => gioHienTai > phutTrongNgay(tiet.ra))
       .sort((a, b) => phutTrongNgay(b.ra) - phutTrongNgay(a.ra))[0];
     if (tietDaHet) {
-      return taoKetQua(
-        "DA_QUA_TIET",
-        tietDaHet,
-        `Đã hết tiết ${tietDaHet.tiet} buổi ${
-          tietDaHet.buoi === "sang" ? "sáng" : "chiều"
-        }. Không thể điểm danh.`
-      );
+      return taoKetQua("DA_QUA_TIET", tietDaHet, `Đã hết tiết ${tietDaHet.tiet} buổi ${tietDaHet.buoi === "sang" ? "sáng" : "chiều"}.`);
     }
 
     const tietSapToi = tatCaTiet.find(
       (tiet) => gioHienTai < phutTrongNgay(tiet.vao)
     );
     if (tietSapToi) {
-      return taoKetQua(
-        "DA_QUA_TIET",
-        tietSapToi,
-        `Chưa đến tiết ${tietSapToi.tiet}. Không thể điểm danh.`
-      );
+      return taoKetQua("DA_QUA_TIET", tietSapToi, `Chưa đến tiết ${tietSapToi.tiet}.`);
     }
 
-    return taoKetQua(
-      "DA_QUA_TIET",
-      null,
-      "Hôm nay lớp không có tiết theo thời khóa biểu. Không thể điểm danh."
-    );
+    return taoKetQua("DA_QUA_TIET", null, "Hôm nay lớp không có tiết.");
   }
 
   async function loadFaceApi() {
@@ -270,11 +242,8 @@ function TabCameraAI({
     return request;
   }
 
+  // ✅ HÀM QUÉT INSIGHTFACE QUA GRADIO CLIENT (Đã sửa CORS)
   function startInsightFace() {
-    const apiUrl = (
-      import.meta.env.VITE_FACE_API_URL || "http://localhost:8000"
-    ).replace(/\/+$/, "");
-
     faceIntervalRef.current = setInterval(async () => {
       if (dangXuLyRef.current) return;
       const video = videoRef.current;
@@ -283,14 +252,13 @@ function TabCameraAI({
 
       const tokenUser = auth.currentUser;
       if (!tokenUser) {
-        hienThongBao("error", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        hienThongBao("error", "Phiên đăng nhập đã hết hạn.");
         void stop();
         return;
       }
 
       dangXuLyRef.current = true;
-      const controller = new AbortController();
-      requestControllerRef.current = controller;
+      
       try {
         const scale = Math.min(1, 640 / video.videoWidth);
         canvas.width = Math.round(video.videoWidth * scale);
@@ -298,130 +266,64 @@ function TabCameraAI({
         const context = canvas.getContext("2d");
         if (!context) throw new Error("Không thể tạo canvas camera.");
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const imageBase64 = canvas.toDataURL("image/jpeg", 0.72);
-        const token = await tokenUser.getIdToken();
-        const response = await fetch(`${apiUrl}/api/nhan-dien`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ image_base64: imageBase64 }),
-          signal: controller.signal,
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(
-            payload.detail || payload.error || `Backend trả về lỗi ${response.status}.`
-          );
+        
+        // Chuyển Canvas thành Blob để gửi qua API
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.72));
+
+        // ✅ KẾT NỐI GRADIO CLIENT (Chỉ kết nối 1 lần)
+        if (!gradioClientRef.current) {
+          gradioClientRef.current = await Client.connect("Tinhbpvn/diem-danh-ai");
         }
+        const app = gradioClientRef.current;
 
-        const matches = Array.isArray(payload)
-          ? payload
-          : Array.isArray(payload.results)
-            ? payload.results
-            : [];
-        for (const student of matches) {
-          if (!student.maHS || !student.maLop) continue;
+        // ✅ Gọi endpoint API (phải khớp tên hàm trong app.py)
+        const result = await app.predict("/quet_diem_danh", [
+          blob, 
+        ]);
 
-          let tkb;
-          try {
-            tkb = await getTKBTheoLop(student.maLop);
-          } catch (error) {
-            const noticeKey = `LOI_TKB:${student.maLop}`;
-            const lastNotice = schoolNoticeRef.current.get(noticeKey) || 0;
-            if (Date.now() - lastNotice >= 8000) {
-              schoolNoticeRef.current.set(noticeKey, Date.now());
-              hienThongBao(
-                "error",
-                `Không thể tải thời khóa biểu lớp ${student.maLop}.`,
-                5000
-              );
-              addLog(`❌ Lỗi tải TKB lớp ${student.maLop}: ${error.message}`);
-            }
-            continue;
-          }
-
-          const now = new Date();
-          const checkGio = checkThoiGianDiemDanh(student.maLop, now, tkb);
-          if (checkGio.status !== "DANG_TRONG_TIET") {
-            const tiet = checkGio.tietHienTai;
-            const noticeKey = [
-              layNgayHomNay(now),
-              student.maLop,
-              checkGio.status,
-              tiet?.buoi || "",
-              tiet?.tiet || "",
-            ].join(":");
-            const lastNotice = schoolNoticeRef.current.get(noticeKey) || 0;
-            if (Date.now() - lastNotice >= 8000) {
-              schoolNoticeRef.current.set(noticeKey, Date.now());
-              addLog(`⏰ Lớp ${student.maLop}: ${checkGio.thongBao}`);
-            }
-            continue;
-          }
-
-          const tiet = checkGio.tietHienTai;
-          const markKey = [
-            layNgayHomNay(now),
-            student.maLop,
-            student.maHS,
-            tiet.buoi,
-            tiet.tiet,
-          ].join(":");
-          if (markedInSessionRef.current.has(markKey)) continue;
-
-          const result = await onMark(student.maHS, tiet.buoi, tiet.tiet, {
-            sound: false,
-          });
-          markedInSessionRef.current.add(markKey);
-          const tenHocSinh = student.tenHS || student.maHS;
-          if (result?.ok) {
-            setSoNhanDien((count) => count + 1);
-            hienThongBao(
-              "success",
-              `Đã điểm danh: ${tenHocSinh} - Lớp ${student.maLop}`,
-              5000
-            );
-            if (isSoundEnabled()) playSuccess();
-          } else {
-            hienThongBao(
-              "warning",
-              result?.message || `Không thể điểm danh ${tenHocSinh}.`,
-              5000
-            );
-          }
-
-          addLog(
-            `🤖 ${tenHocSinh} (${Math.round((student.doTinCay || 0) * 100)}%) — Lớp ${student.maLop}, tiết ${tiet.tiet}${
-              result?.ok ? ` (${result.trangThai})` : ` — ${result?.message || "lỗi"}`
-            }`
-          );
-        }
-
-        if (matches.length === 0 && Date.now() - lastUnknownNoticeRef.current >= 8000) {
-          lastUnknownNoticeRef.current = Date.now();
-          hienThongBao("warning", "Chưa nhận diện được học sinh.", 2200, true);
-        } else if (matches.length > 1) {
-          addLog(`👥 InsightFace nhận diện ${matches.length} khuôn mặt trong ảnh`);
+        const outputText = result.data[0] || "";
+        
+        // Xử lý kết quả trả về
+        if (outputText.includes("❌ Người lạ")) {
+           if (Date.now() - lastUnknownNoticeRef.current >= 8000) {
+              lastUnknownNoticeRef.current = Date.now();
+              hienThongBao("warning", "Chưa nhận diện được học sinh.", 2200, true);
+           }
+        } else if (outputText.includes("✅ Nhận diện:")) {
+           // Parse mã HS từ chuỗi (VD: "✅ Nhận diện: Nguyễn Văn A (HS01)...")
+           const match = outputText.match(/\((.*?)\)/);
+           if (match && match[1]) {
+             const maHS = match[1];
+             const hs = students.find(s => s.id === maHS);
+             
+             if (hs) {
+                const nowDate = new Date();
+                const checkGio = checkThoiGianDiemDanh(maLop, nowDate, tkbLopRef.current);
+                if (checkGio.status === "DANG_TRONG_TIET") {
+                   const tiet = checkGio.tietHienTai;
+                   const markKey = [layNgayHomNay(nowDate), maLop, maHS, tiet.buoi, tiet.tiet].join(":");
+                   
+                   if (!markedInSessionRef.current.has(markKey)) {
+                     markedInSessionRef.current.add(markKey);
+                     const res = await onMark(maHS, tiet.buoi, tiet.tiet, { sound: false });
+                     if (res?.ok) {
+                        setSoNhanDien(c => c + 1);
+                        hienThongBao("success", `Đã điểm danh: ${hs.name} - Lớp ${maLop}`, 5000);
+                        if (isSoundEnabled()) playSuccess();
+                     }
+                   }
+                }
+             }
+           }
+           addLog(`🤖 ${outputText}`);
         }
       } catch (error) {
-        if (error.name !== "AbortError") {
-          console.warn("Lỗi gọi backend InsightFace:", error);
-          hienThongBao(
-            "error",
-            `Không thể kết nối dịch vụ nhận diện: ${error.message}`,
-            5000,
-            true
-          );
-        }
+        console.warn("Lỗi gọi API Gradio:", error);
+        hienThongBao("error", `Không thể kết nối dịch vụ nhận diện: ${error.message}`, 5000, true);
       } finally {
-        if (requestControllerRef.current === controller) {
-          requestControllerRef.current = null;
-        }
         dangXuLyRef.current = false;
       }
-    }, 250);
+    }, 1000); // Quét mỗi 1 giây để tránh quá tải
   }
 
   async function start(cameraFacingMode = facingMode) {
@@ -435,9 +337,7 @@ function TabCameraAI({
 
     try {
       if (isSoundEnabled()) {
-        void unlockAudio().catch((error) => {
-          console.warn("Không thể kích hoạt âm thanh camera:", error);
-        });
+        void unlockAudio().catch((error) => console.warn(error));
       }
 
       setMsg("");
@@ -449,16 +349,11 @@ function TabCameraAI({
       lastUnknownNoticeRef.current = 0;
       thongBaoRef.current = null;
       setThongBaoCamera(null);
-      if (thongBaoTimeoutRef.current) {
-        clearTimeout(thongBaoTimeoutRef.current);
-        thongBaoTimeoutRef.current = null;
-      }
+      if (thongBaoTimeoutRef.current) clearTimeout(thongBaoTimeoutRef.current);
 
       const mediaDevices = navigator.mediaDevices;
       if (!mediaDevices || typeof mediaDevices.getUserMedia !== "function") {
-        setMsg(
-          "Không tìm thấy Camera. Vui lòng kiểm tra kết nối hoặc cấp quyền trình duyệt."
-        );
+        setMsg("Không tìm thấy Camera. Vui lòng kiểm tra kết nối.");
         return;
       }
 
@@ -476,22 +371,19 @@ function TabCameraAI({
           break;
         } catch (error) {
           cameraError = error;
-          console.warn("Không mở được camera với cấu hình:", video, error);
         }
       }
 
       if (!stream) {
-        console.error("Không thể truy cập camera sau các lần thử:", cameraError);
-        setMsg(
-          "Không tìm thấy Camera. Vui lòng kiểm tra kết nối hoặc cấp quyền trình duyệt."
-        );
+        console.error("Không thể truy cập camera:", cameraError);
+        setMsg("Không tìm thấy Camera. Vui lòng cấp quyền trình duyệt.");
         return;
       }
 
       const video = videoRef.current;
       if (!video) {
         stream.getTracks().forEach((track) => track.stop());
-        setMsg("Không tìm thấy khung hiển thị camera. Vui lòng thử lại.");
+        setMsg("Không tìm thấy khung hiển thị camera.");
         return;
       }
 
@@ -503,8 +395,7 @@ function TabCameraAI({
         stream.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
         video.srcObject = null;
-        setMsg("Không thể phát video camera. Vui lòng chạm Bật Camera và thử lại.");
-        console.error("Không thể phát video camera:", error);
+        setMsg("Không thể phát video camera.");
         return;
       }
 
@@ -515,6 +406,7 @@ function TabCameraAI({
         return;
       }
 
+      // Logic cho Camera Lớp (face-api.js)
       setMsg("Đang tải model nhận diện...");
       try {
         const faceapi = await loadFaceApi();
@@ -531,15 +423,11 @@ function TabCameraAI({
           );
           return new faceapi.LabeledFaceDescriptors(id, descriptors);
         });
-        const matcher =
-          labeled.length > 0 ? new faceapi.FaceMatcher(labeled, 0.5) : null;
+        const matcher = labeled.length > 0 ? new faceapi.FaceMatcher(labeled, 0.5) : null;
 
         matcherRef.current = matcher;
         if (matcher) {
-          const soNhanDang = matcher.labeledDescriptors.length;
-          addLog(
-                `✅ Đã load ${soNhanDang} khuôn mặt`
-          );
+          addLog(`✅ Đã load ${matcher.labeledDescriptors.length} khuôn mặt`);
         } else {
           matcherRef.current = null;
           addLog("⚠️ Chưa có khuôn mặt nào đăng ký");
@@ -549,12 +437,12 @@ function TabCameraAI({
         setMsg("");
         startFace();
       } catch (error) {
-        console.error("Lỗi tải model nhận diện:", error);
+        console.error("Lỗi tải model:", error);
         stream.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
         video.srcObject = null;
         setRunning(false);
-        setMsg("Không thể khởi tạo nhận diện: " + (error?.message || "Lỗi không xác định"));
+        setMsg("Không thể khởi tạo nhận diện: " + (error?.message || "Lỗi"));
       }
     } finally {
       startingRef.current = false;
@@ -562,6 +450,7 @@ function TabCameraAI({
     }
   }
 
+  // Logic quét cho Camera Lớp (face-api.js)
   function startFace() {
     const faceapi = faceapiRef.current;
     if (!matcherRef.current) {
@@ -570,26 +459,22 @@ function TabCameraAI({
     }
 
     const TINY_OPTIONS = new faceapi.TinyFaceDetectorOptions({
-      inputSize: 416,        // ✅ Tăng từ 224 → 416 để bắt được nhiều mặt nhỏ
+      inputSize: 416,
       scoreThreshold: 0.4,
     });
 
     faceIntervalRef.current = setInterval(async () => {
-      // ✅ Chống overlap: nếu lần trước chưa xử lý xong thì bỏ qua
       if (dangXuLyRef.current) return;
 
       const now = Date.now();
-      if (now - lastDetectRef.current < 700) return;   // ✅ Tăng 500 → 700ms cho kịp xử lý nhiều mặt
+      if (now - lastDetectRef.current < 700) return;
       lastDetectRef.current = now;
 
       const videoEl = videoRef.current;
-      if (!videoEl) return;
-      if (videoEl.readyState < 2) return;
-      if (!videoEl.videoWidth || !videoEl.videoHeight) return;
+      if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return;
 
       dangXuLyRef.current = true;
       try {
-        // ✅ ĐỔI: detectAllFaces + withFaceDescriptors
         const detections = await faceapi
           .detectAllFaces(videoEl, TINY_OPTIONS)
           .withFaceLandmarks()
@@ -613,90 +498,31 @@ function TabCameraAI({
           const tenHocSinh = hs.name || hs.hoTen || studentId;
 
           const nowDate = new Date();
-          const checkGio = checkThoiGianDiemDanh(
-            classId,
-            nowDate,
-            tkbLopRef.current
-          );
+          const checkGio = checkThoiGianDiemDanh(classId, nowDate, tkbLopRef.current);
           if (checkGio.status !== "DANG_TRONG_TIET") {
-            const tiet = checkGio.tietHienTai;
-            const noticeKey = [
-              layNgayHomNay(nowDate),
-              classId,
-              checkGio.status,
-              tiet?.buoi || "",
-              tiet?.tiet || "",
-            ].join(":");
-            if (timeNoticeKeyRef.current !== noticeKey) {
-              timeNoticeKeyRef.current = noticeKey;
-              hienThongBao("warning", checkGio.thongBao, 6000);
-              addLog(`⏰ ${checkGio.thongBao}`);
-            }
-            continue;
+            continue; // Bỏ qua nếu không trong tiết
           }
 
-          timeNoticeKeyRef.current = "";
           const tiet = checkGio.tietHienTai;
-          const markKey = [
-            layNgayHomNay(nowDate),
-            classId,
-            hs.id,
-            tiet.buoi,
-            tiet.tiet,
-          ].join(":");
+          const markKey = [layNgayHomNay(nowDate), classId, hs.id, tiet.buoi, tiet.tiet].join(":");
           if (markedInSessionRef.current.has(markKey)) continue;
 
           markedInSessionRef.current.add(markKey);
-          const res = await onMark(hs.id, tiet.buoi, tiet.tiet, {
-            sound: false,
-          });
+          const res = await onMark(hs.id, tiet.buoi, tiet.tiet, { sound: false });
           if (res?.ok) {
             setSoNhanDien((c) => c + 1);
-            hienThongBao(
-              "success",
-              `Đã điểm danh: ${tenHocSinh} - Lớp ${classId}`,
-              5000
-            );
+            hienThongBao("success", `Đã điểm danh: ${tenHocSinh} - Lớp ${classId}`, 5000);
             if (isSoundEnabled()) playSuccess();
-          } else {
-            hienThongBao(
-              "error",
-              res?.message || `Không thể điểm danh ${tenHocSinh}.`,
-              5000
-            );
           }
-
-          addLog(
-            `🤖 ${tenHocSinh} (${Math.round((1 - best.distance) * 100)}%) — Lớp ${classId}, tiết ${tiet.tiet}${
-              res?.ok
-                ? ` (${res.trangThai}${
-                    res.phutTre > 0 ? `, trễ ${res.phutTre}p` : ""
-                  })`
-                : ` — ${res?.message || "lỗi"}`
-            }`
-          );
+          addLog(`🤖 ${tenHocSinh} (${Math.round((1 - best.distance) * 100)}%)`);
         }
 
-        // Log số mặt detect được trong frame này (mỗi 3s để đỡ spam)
-        if (
-          !coHocSinhDuocNhanDien &&
-          Date.now() - lastUnknownNoticeRef.current >= 8000
-        ) {
+        if (!coHocSinhDuocNhanDien && Date.now() - lastUnknownNoticeRef.current >= 8000) {
           lastUnknownNoticeRef.current = Date.now();
           hienThongBao("error", "Không nhận diện được", 2200, true);
         }
-
-        if (detections.length > 1 && now % 3000 < 700) {
-          addLog(`👥 Phát hiện ${detections.length} khuôn mặt`);
-        }
       } catch (e) {
         console.warn("Lỗi detect:", e);
-        hienThongBao(
-          "error",
-          "Lỗi nhận diện khuôn mặt. Vui lòng thử lại.",
-          5000,
-          true
-        );
       } finally {
         dangXuLyRef.current = false;
       }
@@ -722,16 +548,13 @@ function TabCameraAI({
 
   async function toggleCamera() {
     if (startingRef.current) return;
-
-    const nextFacingMode =
-      facingMode === "environment" ? "user" : "environment";
+    const nextFacingMode = facingMode === "environment" ? "user" : "environment";
     if (running || streamRef.current) {
       await stop();
       setFacingMode(nextFacingMode);
       await start(nextFacingMode);
       return;
     }
-
     setFacingMode(nextFacingMode);
   }
 
@@ -756,9 +579,7 @@ function TabCameraAI({
   useEffect(() => {
     return () => {
       stop();
-      if (thongBaoTimeoutRef.current) {
-        clearTimeout(thongBaoTimeoutRef.current);
-      }
+      if (thongBaoTimeoutRef.current) clearTimeout(thongBaoTimeoutRef.current);
     };
   }, []);
 
@@ -793,9 +614,7 @@ function TabCameraAI({
         <div className="camera-status camera-status--lesson" role="status">
           <div className="camera-status-copy">
             <p className="camera-status-title">🌐 Camera Toàn trường</p>
-            <p className="camera-status-detail">
-              InsightFace xử lý ảnh qua backend; TKB được kiểm tra riêng theo lớp.
-            </p>
+            <p className="camera-status-detail">InsightFace xử lý ảnh qua backend Hugging Face.</p>
           </div>
           <span className="camera-badge">Đã nhận diện: {soNhanDien}</span>
         </div>
@@ -803,24 +622,17 @@ function TabCameraAI({
         <div className="camera-status camera-status--lesson" role="status">
           <div className="camera-status-copy">
             <p className="camera-status-title">
-            📚 Đang tiết {tietHienTai.tiet} — Buổi{" "}
-            {tietHienTai.buoi === "sang" ? "Sáng" : "Chiều"}
+            📚 Đang tiết {tietHienTai.tiet} — Buổi {tietHienTai.buoi === "sang" ? "Sáng" : "Chiều"}
             </p>
-            <p className="camera-status-detail">
-              ⏰ Thời gian: {tietHienTai.vao} — {tietHienTai.ra}
-            </p>
+            <p className="camera-status-detail">⏰ Thời gian: {tietHienTai.vao} — {tietHienTai.ra}</p>
           </div>
           <span className="camera-badge">Đã nhận diện: {soNhanDien}</span>
         </div>
       ) : (
         <div className="camera-status camera-status--idle" role="status">
           <div className="camera-status-copy">
-            <p className="camera-status-title">
-              ⏰ Hiện không trong tiết học nào
-            </p>
-            <p className="camera-status-detail">
-              Camera vẫn bật được — chỉ thông báo khi nhận diện sai giờ
-            </p>
+            <p className="camera-status-title">⏰ Hiện không trong tiết học nào</p>
+            <p className="camera-status-detail">Camera vẫn bật được — chỉ thông báo khi nhận diện sai giờ</p>
           </div>
           <span className="camera-badge">Đã nhận diện: {soNhanDien}</span>
         </div>
@@ -857,9 +669,7 @@ function TabCameraAI({
         whileTap={{ scale: 0.97 }}
         className="camera-action"
         style={{ margin: "12px 0", background: "#475569" }}
-        aria-label={`Chuyển sang camera ${
-          facingMode === "environment" ? "trước" : "sau"
-        }`}
+        aria-label={`Chuyển sang camera ${facingMode === "environment" ? "trước" : "sau"}`}
       >
         <span aria-hidden="true">🔄</span>
         Camera {facingMode === "environment" ? "sau" : "trước"}
