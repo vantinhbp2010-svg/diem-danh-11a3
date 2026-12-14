@@ -82,26 +82,26 @@ function TabDangKyMat({ students, maLop }) {
 
       const app = await Client.connect("Tinhbpvn/diem-danh-ai");
       const result = await app.predict("/lay_vector_512", [blob]);
-      
-      // ✅ IN RA DỮ LIỆU THỰC TẾ ĐỂ DEBUG
-      const embedding512 = result.data[0];
-      console.log("🔍 [DEBUG] Dữ liệu AI trả về:", embedding512);
-      console.log("🔍 [DEBUG] Kiểu dữ liệu:", typeof embedding512);
-      console.log("🔍 [DEBUG] Là mảng?", Array.isArray(embedding512));
-      if (Array.isArray(embedding512)) {
-        console.log("🔍 [DEBUG] Độ dài mảng:", embedding512.length);
+     // ✅ LẤY DỮ LIỆU VÀ CHUYỂN ĐỔI NẾU LÀ CHUỖI
+      let embedding512 = result.data[0];
+      console.log("🔍 [DEBUG] Dữ liệu AI trả về (gốc):", embedding512);
+
+      // Nếu AI trả về chuỗi JSON, chuyển thành mảng
+      if (typeof embedding512 === "string") {
+        try {
+          embedding512 = JSON.parse(embedding512);
+          console.log("🔍 [DEBUG] Đã parse chuỗi thành mảng.");
+        } catch (e) {
+          console.error("❌ Lỗi parse JSON:", e);
+        }
       }
 
-      // Kiểm tra và báo lỗi chi tiết
-      if (!embedding512 || !Array.isArray(embedding512)) {
-        throw new Error(`AI trả về không phải mảng: ${JSON.stringify(embedding512)}`);
-      }
-      if (embedding512.length !== 512) {
-        throw new Error(`Vector có ${embedding512.length} chiều (cần 512).`);
+      // Kiểm tra lại lần cuối
+      if (!embedding512 || !Array.isArray(embedding512) || embedding512.length !== 512) {
+        throw new Error(`Không lấy được vector 512 chiều từ AI. Dữ liệu nhận được: ${JSON.stringify(embedding512).slice(0, 100)}...`);
       }
 
       console.log("✅ Đã lấy vector 512D từ Hugging Face");
-
       // 3. Lưu vào Firebase
       const docRef = doc(db, "diemdanh", "faces");
       const docSnap = await getDoc(docRef);
