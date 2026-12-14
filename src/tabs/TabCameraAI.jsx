@@ -315,8 +315,7 @@ function TabCameraAI({ students, maLop, isAdmin = false, onMark }) {
     }
   }
 
-  function startFace() {
-    // ... (Giữ nguyên logic Camera lớp)
+   function startFace() {
     const faceapi = faceapiRef.current;
     if (!matcherRef.current) { addLog("⚠️ Bỏ qua nhận diện mặt — chưa có dữ liệu"); return; }
     const TINY_OPTIONS = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 });
@@ -372,7 +371,6 @@ function TabCameraAI({ students, maLop, isAdmin = false, onMark }) {
       } catch (e) { console.warn("Lỗi detect:", e); } finally { dangXuLyRef.current = false; }
     }, 500);
   }
-
   // ... (Các hàm stop, toggle, useEffect giữ nguyên)
 
   async function stop() {
